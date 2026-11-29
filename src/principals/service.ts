@@ -22,17 +22,17 @@ export class ServicePrincipal {
     this.keyHex = keyHex;
   }
 
-  rememberReplay(key: ReplayKey, nowMs: number): void {
-    this.replayCache.set(key, nowMs);
+  rememberReplay(key: ReplayKey, expiresAtMs: number): void {
+    this.replayCache.set(key, expiresAtMs);
   }
 
   hasReplay(key: ReplayKey): boolean {
     return this.replayCache.has(key);
   }
 
-  pruneReplay(skewMs: number, nowMs: number): void {
-    for (const [k, ts] of this.replayCache.entries()) {
-      if (nowMs - ts > skewMs) {
+  pruneReplay(nowMs: number): void {
+    for (const [k, expiresAtMs] of this.replayCache.entries()) {
+      if (nowMs > expiresAtMs) {
         this.replayCache.delete(k);
       }
     }

@@ -120,13 +120,13 @@ const KERBEROS_ORIENTATION = `<div class="orient" role="group" aria-label="The t
   <div class="orient-grid">
     <div class="orient-card">
       <span class="orient-tag">AS</span>
-      <b>Prove your password, once.</b>
-      <p>The <em>Authentication Service</em> checks your key (derived from your password) and issues a <b>TGT</b> — a ticket that says “this client is authenticated.” You do this a single time per login.</p>
+      <b>Prove possession of your long-term key, once.</b>
+      <p>The <em>Authentication Service</em> verifies that key — this demo derives it from a password — and issues a <b>TGT</b> plus its session key. You do this a single time per login.</p>
     </div>
     <div class="orient-card">
       <span class="orient-tag">TGS</span>
       <b>Trade the TGT for a service ticket.</b>
-      <p>The <em>Ticket-Granting Service</em> takes your TGT and mints a <b>service ticket</b> for one specific service. Your password is never touched again — the TGT stands in for it.</p>
+      <p>The <em>Ticket-Granting Service</em> takes your TGT plus a fresh authenticator and mints a <b>service ticket</b> plus its session key for one specific service. Your password is never touched again.</p>
     </div>
     <div class="orient-card">
       <span class="orient-tag">AP</span>
@@ -142,7 +142,7 @@ function kerberosExplainer(accepted: boolean, reason?: string): string {
   let why = '';
   if (!accepted) {
     if (r.includes('skew')) {
-      why = `<p><b>Why it failed:</b> the authenticator's <code>ctime</code> differed from the service clock by more than 5 minutes. Slide the clock back to <b>0</b> and re-run.</p>`;
+      why = `<p><b>Why it failed:</b> the authenticator's <code>ctime</code> differed from the KDC/service clock by more than 5 minutes. The TGS checks this before issuing a service ticket, and the application service checks again. Slide the clock back to <b>0</b> and re-run.</p>`;
     } else if (r.includes('replay')) {
       why = `<p><b>Why it failed:</b> the service's replay cache already contained a (cname, ctime, cusec) tuple matching this authenticator. The first request succeeded; this one is a duplicate.</p>`;
     } else if (r.includes('expired')) {
@@ -153,7 +153,7 @@ function kerberosExplainer(accepted: boolean, reason?: string): string {
   }
   return `<div class="explainer"><h3>Why Kerberos is different</h3>
     <p>No public-key crypto in the inner loop, no identity-binding bug to fix — instead, a <b>trusted KDC</b> mints short-lived tickets bound to specific (client, service) pairs. Every authenticator carries a timestamp; the service keeps a replay cache; clocks must agree within 5 minutes.</p>
-    <p>${accepted ? '<b>AP exchange accepted</b> — service authenticated the client and replied with mutual auth.' : '<b>AP exchange rejected.</b>'}</p>
+    <p>${accepted ? '<b>Mutual authentication completed</b> — the service authenticated the client, then the client decrypted AP-REP and verified its echoed time.' : '<b>AP exchange rejected.</b>'}</p>
     ${why}
     <p>Try sliding the clock past <b>±5 min</b> and re-running. Then click <em>Replay last AP-REQ</em> below the tickets to watch the replay cache fire.</p>
   </div>`;
@@ -171,9 +171,9 @@ const SCOPE: ScopeCard[] = [
   {
     heading: 'What this models faithfully',
     bullets: [
-      'aes256-cts-hmac-sha1-96 (etype 18) as specified: CTS-CBC over AES-256 plus a truncated HMAC-SHA1-96, with the RFC 3961 DK/DR key derivation and the RFC 4120 §7.5.1 key usage numbers.',
-      'string-to-key: PBKDF2-HMAC-SHA1 at 4096 iterations then n-fold/DK, checked live on every page load against the published RFC 3962 §B vector.',
-      'The AS / TGS / AP exchanges end to end, with each ticket encrypted under a key its holder cannot read (the krbtgt key for the TGT, the service key for the service ticket).',
+      'aes256-cts-hmac-sha1-96 (etype 18) as specified: a historical/interoperability profile using CTS-CBC over AES-256 plus HMAC-SHA1-96 and role-specific key usages. RFC 8009 etype 20 is the modern AES-256/HMAC-SHA-384 comparison.',
+      'string-to-key: PBKDF2-HMAC-SHA1 at RFC 3962’s legacy/default-when-parameters-are-absent count of 4096, then n-fold/DK, checked live against the published §B vector. That count is not current password-hardening guidance.',
+      'A protocol-shaped AS / TGS / AP teaching model with random request nonces, TGS request binding, receipt checks, ticket/identity/time validation, replay caches, and client-side AP-REP verification.',
       'Pre-authentication: PA-ENC-TIMESTAMP (padata-type 2, key usage 1) is built by the client and verified by the KDC before any AS-REP is issued. The <code>pre-authent</code> ticket flag is set only when that verification actually happened.',
       'The AS-REP nonce echo, the (cname, ctime, cusec) replay cache, the ±5-minute clock-skew check, and ticket starttime/endtime validation — each rejects real ciphertext, not a simulated failure.',
       'Needham-Schroeder over real RSA-OAEP-2048, Lowe’s relay against it, and the same relay against the patched protocol.',
@@ -183,20 +183,21 @@ const SCOPE: ScopeCard[] = [
     heading: 'What this deliberately does NOT model',
     bullets: [
       '<b>ASN.1/DER.</b> Ticket bodies, authenticators, and everything shown under “Raw bytes” are JSON that is then encrypted for real. RFC 4120 puts DER on the wire; the ciphertext here is genuine, the encoding inside it is not.',
+      '<b>Production side-channel or memory safety.</b> JavaScript AES/HMAC execution is not guaranteed constant-time, and passwords, derived keys, decrypted JSON, and awaited intermediates cannot be reliably zeroized. Passing vectors establishes byte-level behavior, not timing resistance or secret erasure.',
       '<b>One realm, no cross-realm.</b> There is no inter-realm krbtgt, no referral chasing, no trust hierarchy.',
       '<b>No PAC.</b> The Microsoft AD authorization-data blob (group SIDs and its signatures) is absent, so nothing here shows how Kerberos carries authorization rather than authentication.',
       'No KRB-ERROR messages on the wire, no KDC option negotiation, no renewable/proxiable/forwardable ticket handling.',
       'No network at all: no UDP/TCP port 88, no DNS SRV discovery, no credential cache on disk — the <code>klist -e</code> inspector is a rendering, not a real ccache.',
-      'One encryption type (18) and one kvno. No etype negotiation, no key rotation, no PKINIT, no FAST armoring, no OTP or smartcard pre-auth types.',
+      'One deliberately selected historical/interoperability encryption type (18) and one kvno. No etype negotiation, RFC 8009 etype 20 implementation, key rotation, PKINIT, FAST armoring, OTP or smartcard pre-auth types.',
     ],
   },
   {
     heading: 'Where exactness is compressed for teaching',
     bullets: [
-      'The AS exchange runs on the KDC clock: the client’s PA-ENC-TIMESTAMP is stamped with it, so the clock slider demonstrates skew at the AP exchange, where the threat panel explains it. A real KDC would <em>also</em> refuse a skewed AS-REQ — MIT krb5 answers that one with <code>KRB_AP_ERR_SKEW</code> (code 37), keeping <code>KDC_ERR_PREAUTH_FAILED</code> for a timestamp that did not decrypt.',
+      'The AS exchange runs on the KDC clock: the client’s PA-ENC-TIMESTAMP is stamped with it, so the clock slider demonstrates skew at the TGS and AP exchanges. A real KDC would <em>also</em> refuse a skewed AS-REQ — MIT krb5 answers that one with <code>KRB_AP_ERR_SKEW</code> (code 37), keeping <code>KDC_ERR_PREAUTH_FAILED</code> for a timestamp that did not decrypt.',
       'The KDC and the service share one clock; the slider skews only the client relative to that pair.',
       'The 1978 and 1995 scenarios use RSA-OAEP because that is what the browser offers. Needham-Schroeder predates OAEP; the relay property the attack turns on is unaffected by the padding.',
-      'The replay cache is an in-memory Map belonging to one service process, pruned by the skew window. Real deployments need this shared across every replica of a service.',
+      'The replay caches are in-memory Maps belonging to one teaching KDC/service process. Real deployments need appropriate durable/shared state across replicas.',
       'The AS-REP-roasting exhibit in the threat panel cracks a deliberately weak password from a four-word list. Real offline cracking runs billions of candidates against the same ciphertext — the mechanism is identical, the scale is not.',
     ],
   },
@@ -240,7 +241,7 @@ export async function renderApp(root: HTMLElement): Promise<void> {
     </div>
     <aside class="cl-hero-why" aria-label="Why it matters">
       <span class="cl-hero-why-label">WHY IT MATTERS</span>
-      <p class="cl-hero-why-text">Every domain login and single sign-on trusts a third party you never see. A subtle protocol flaw lets one attacker impersonate anyone \u2014 Lowe\u2019s fix closes one such flaw in the public-key protocol, and Kerberos\u2019 timestamps (with the clock-skew check and replay cache they require) answer a different one: the replay of a compromised key that Denning &amp; Sacco pointed out in 1981.</p>
+      <p class="cl-hero-why-text">Many enterprise domain logins and single sign-on deployments trust a third party you never see. A subtle protocol flaw lets one attacker impersonate someone else \u2014 Lowe\u2019s fix closes one such flaw in the public-key protocol, and Kerberos\u2019 timestamps (with the clock-skew check and replay cache they require) answer a different one: the replay of a compromised key that Denning &amp; Sacco pointed out in 1981.</p>
     </aside>
   </header>
 
@@ -320,7 +321,7 @@ export async function renderApp(root: HTMLElement): Promise<void> {
     clockStatus.classList.toggle('bad', !withinTolerance);
     clockStatus.innerHTML = withinTolerance
       ? '<span class="skew-badge-glyph" aria-hidden="true">✓</span> within ±5 min tolerance'
-      : '<span class="skew-badge-glyph" aria-hidden="true">✗</span> SKEW — outside ±5 min, AP will reject';
+      : '<span class="skew-badge-glyph" aria-hidden="true">✗</span> SKEW — outside ±5 min, TGS/AP will reject';
   }
   const blurb = byId<HTMLElement>('scenario-blurb');
   const flow = byId<HTMLElement>('flow');
@@ -586,12 +587,32 @@ export async function renderApp(root: HTMLElement): Promise<void> {
       return;
     }
 
-    const kerberos = await runKerberosV5(kdc, service, 'alice', 'correct-horse-battery-staple', clientNowMs, nowMs);
+    let kerberos: KerberosRun;
+    try {
+      kerberos = await runKerberosV5(kdc, service, 'alice', 'correct-horse-battery-staple', clientNowMs, nowMs);
+    } catch (error) {
+      if (superseded()) return;
+      const reason = error instanceof Error ? error.message : String(error);
+      lastKerberos = null;
+      flow.innerHTML =
+        `${flowHeader(meta)}${KERBEROS_SIGNPOST}${KERBEROS_ORIENTATION}` +
+        resultLine(false, `Kerberos exchange rejected: ${reason}.`) +
+        explainerFor(key, false, reason);
+      inspectors.innerHTML = '';
+      inspectors.classList.add('hidden');
+      replayMount.innerHTML = '';
+      replayMount.classList.add('hidden');
+      etypeWrap.innerHTML = '';
+      etypeWrap.classList.add('hidden');
+      attacksWrap.innerHTML = '';
+      attacksWrap.classList.add('hidden');
+      return;
+    }
     if (superseded()) return;
     lastKerberos = kerberos;
     flow.innerHTML =
       `${flowHeader(meta)}${KERBEROS_SIGNPOST}${KERBEROS_ORIENTATION}${renderKerberosFlow(kerberos.records)}` +
-      resultLine(kerberos.apAccepted, kerberos.apAccepted ? 'AP exchange accepted.' : `AP exchange rejected: ${kerberos.apReason ?? 'unknown'}.`) +
+      resultLine(kerberos.apAccepted, kerberos.apAccepted ? 'Mutual authentication verified by the client.' : `AP exchange rejected: ${kerberos.apReason ?? 'unknown'}.`) +
       explainerFor(key, kerberos.apAccepted, kerberos.apReason);
 
     const tgtBody: TicketBody = await kdc.decryptTgt(kerberos.tgt);

@@ -267,7 +267,7 @@ test('the Kerberos flow’s six messages echo each other’s nonce, ctime and cu
   // AS-REQ -> AS-REP: the nonce comes back, which is what binds the reply.
   const nonce = await chip(page, 0, 'nonce');
   expect(await chip(page, 1, 'nonce'), 'the AS-REP did not echo the AS-REQ nonce').toBe(nonce);
-  expect(nonce).toContain('alice');
+  expect(nonce).toMatch(/^[0-9a-f]{32}$/);
 
   // Pre-authentication is real: PA-ENC-TIMESTAMP is sent and the AS-REP says
   // the KDC verified it, which is what earns the pre-authent ticket flag.
@@ -277,7 +277,11 @@ test('the Kerberos flow’s six messages echo each other’s nonce, ctime and cu
   expect(await chip(page, 1, 'sname')).toBe('krbtgt/LAB.EXAMPLE');
   expect(await chip(page, 1, 'etype')).toBe('18');
 
-  // TGS-REP mints a ticket for the service the client asked for.
+  // TGS-REP mints a ticket for the service the client asked for and echoes a
+  // second random nonce from the checksummed request body.
+  const tgsNonce = await chip(page, 2, 'nonce');
+  expect(tgsNonce).toMatch(/^[0-9a-f]{32}$/);
+  expect(await chip(page, 3, 'nonce')).toBe(tgsNonce);
   expect(await chip(page, 3, 'sname')).toBe('http/web.lab.example');
   expect(await chip(page, 3, 'etype')).toBe('18');
 
@@ -288,11 +292,11 @@ test('the Kerberos flow’s six messages echo each other’s nonce, ctime and cu
   expect(await chip(page, 5, 'ctime'), 'the AP-REP did not echo ctime').toBe(ctime);
   expect(await chip(page, 5, 'cusec'), 'the AP-REP did not echo cusec').toBe(cusec);
   expect(await chip(page, 4, 'cname')).toBe('alice');
-  expect(await chip(page, 5, 'seq')).toBe('1');
+  expect((await stepChips(page, 5)).has('seq')).toBe(false);
 
   const [verdict] = await results(page);
   expect(verdict?.ok).toBe(true);
-  expect(verdict?.text).toContain('AP exchange accepted.');
+  expect(verdict?.text).toContain('Mutual authentication verified by the client.');
 });
 
 test('both tickets are consistent with the exchanges that minted them', async ({ page }) => {
@@ -403,7 +407,7 @@ test('the replay button re-submits real bytes and is refused on the tuple it pub
 // The clock-skew defense
 // ---------------------------------------------------------------------------
 
-test('the skew badge and the AP verdict agree about the ±5 minute boundary', async ({ page }) => {
+test('the skew badge and the TGS/AP verdict agree about the ±5 minute boundary', async ({ page }) => {
   test.setTimeout(HEAVY);
   await page.goto('.');
   await runKerberos(page);
@@ -424,11 +428,11 @@ test('the skew badge and the AP verdict agree about the ±5 minute boundary', as
     await slider.dispatchEvent('input');
     await expect(page.locator('#clock-value')).toHaveText(`${offset > 0 ? '+' : ''}${offset} min`);
 
-    // The badge is a live prediction; the AP verdict is the real outcome.
+    // The badge is a live prediction; the exchange verdict is the real outcome.
     // They must not disagree — that is the whole self-teaching claim.
     await expect(badge).toHaveClass(new RegExp(`(^|\\s)${tolerated ? 'ok' : 'bad'}(\\s|$)`));
     await expect(badge).toHaveText(
-      tolerated ? /within ±5 min tolerance/ : /SKEW — outside ±5 min, AP will reject/,
+      tolerated ? /within ±5 min tolerance/ : /SKEW — outside ±5 min, TGS\/AP will reject/,
     );
 
     await expect(page.locator('#flow .flow-result').first()).toBeVisible({ timeout: HEAVY });
@@ -437,10 +441,10 @@ test('the skew badge and the AP verdict agree about the ±5 minute boundary', as
       .toBe(tolerated);
     const [verdict] = await results(page);
     if (tolerated) {
-      expect(verdict?.text).toContain('AP exchange accepted.');
+      expect(verdict?.text).toContain('Mutual authentication verified by the client.');
     } else {
-      expect(verdict?.text, `offset ${offset} rejected without a reason`).toContain(
-        'AP exchange rejected: clock skew exceeded',
+      expect(verdict?.text, `offset ${offset} rejected without a reason`).toMatch(
+        /Kerberos exchange rejected: KRB_AP_ERR_SKEW: TGS authenticator outside the ±5 minute window/i,
       );
       // A rejected AP leaves nothing to replay, so the panel goes away.
       await expect(page.locator('#replay-mount')).toBeHidden();
@@ -507,7 +511,7 @@ test('every defense card’s glyph matches the live result printed under it', as
     return c!;
   };
 
-  // Replay: the first authenticator is accepted, the identical resend is not.
+  // Replay: the first authenticator tuple is accepted, the duplicate is not.
   const first = find('first authenticator');
   expect(first.ok).toBe(true);
   expect(first.detail).toBe('fresh authenticator');
@@ -519,7 +523,7 @@ test('every defense card’s glyph matches the live result printed under it', as
   expect(find('out-of-window timestamp').detail).toBe('clock skew exceeded');
   expect(find('ticket validity window').detail).toBe('ticket expired for client clock');
 
-  // Pass-the-ticket is red on purpose: within the lifetime, possession works.
+  // Pass-the-ticket is red on purpose: the time-only illustration is still valid.
   const ptt = find('pass-the-ticket');
   expect(ptt.ok).toBe(false);
   expect(ptt.detail).toBe('ticket still valid for attacker use');

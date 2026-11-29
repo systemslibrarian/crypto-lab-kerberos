@@ -7,14 +7,22 @@ import {
   KDC_ERR_PREAUTH_REQUIRED,
   KRB_AP_ERR_SKEW,
   KeyDistributionCenter,
+  type PaEncTimestamp,
+  type TgsAuthenticator,
+  type TgsRequestBody,
 } from '../src/principals/kdc';
 import { ServicePrincipal } from '../src/principals/service';
-import { replayApReq, runKerberosV5 } from '../src/protocols/kerberos-v5';
-import { decryptAes256CtsHmacSha196, encryptAes256CtsHmacSha196 } from '../src/crypto/etype-aes256';
+import { apExchange, asExchange, replayApReq, runKerberosV5, tgsExchange, verifyApRep } from '../src/protocols/kerberos-v5';
+import { decryptAes256CtsHmacSha196, encryptAes256CtsHmacSha196, keyedChecksumSha196 } from '../src/crypto/etype-aes256';
 import { stringToKeyAes256 } from '../src/crypto/pbkdf2-string2key';
 import { toHex } from './helpers';
 
 const MIN = 60 * 1000;
+const encoder = new TextEncoder();
+
+function jsonBytes(value: unknown): Uint8Array {
+  return encoder.encode(JSON.stringify(value));
+}
 
 function freshService(kdc: KeyDistributionCenter): ServicePrincipal {
   const key = kdc.registerService('http/web.lab.example');
@@ -27,11 +35,43 @@ async function freshKdc(): Promise<KeyDistributionCenter> {
   return kdc;
 }
 
+async function tgsFixture(kdc: KeyDistributionCenter, now: number, clientNow = now): Promise<{
+  asRep: Awaited<ReturnType<typeof asExchange>>['asRep'];
+  clientTgsKey: Uint8Array;
+  request: TgsRequestBody;
+  authenticatorCipher: Uint8Array;
+}> {
+  const as = await asExchange(kdc, 'alice', 'correct-horse-battery-staple', now);
+  const request: TgsRequestBody = {
+    realm: kdc.realm,
+    sname: 'http/web.lab.example',
+    nonce: '11'.repeat(16),
+    till: now + 4 * 60 * MIN,
+  };
+  const checksum = await keyedChecksumSha196(as.clientTgsKey, 6, jsonBytes(request));
+  const auth: TgsAuthenticator = {
+    crealm: kdc.realm,
+    cname: 'alice',
+    ctime: clientNow,
+    cusec: 123456,
+    cksum: toHex(checksum),
+  };
+  const cipher = await encryptAes256CtsHmacSha196(as.clientTgsKey, 7, jsonBytes(auth));
+  return { asRep: as.asRep, clientTgsKey: as.clientTgsKey, request, authenticatorCipher: cipher.raw };
+}
+
 describe('Needham-Schroeder public-key', () => {
   it('authenticates on a clean run (no attacker)', async () => {
     const ns = await runNeedhamSchroeder(await buildNsKeys());
     expect(ns.accepted).toBe(true);
     expect(ns.messages).toHaveLength(3);
+  });
+
+  it('makes Alice abort when message 2 does not echo her Na', async () => {
+    const ns = await runNeedhamSchroeder(await buildNsKeys(), (reply) => ({ ...reply, Na: '00'.repeat(16) }));
+    expect(ns.accepted).toBe(false);
+    expect(ns.rejectedReason).toMatch(/nonce mismatch/i);
+    expect(ns.messages).toHaveLength(2);
   });
 });
 
@@ -52,6 +92,16 @@ describe('Lowe fix (identity binding in message 2)', () => {
     expect(fixed.rejectedReason).toBeNull();
     const m2 = fixed.messages.find((m) => m.step === 2);
     expect(m2?.decoded.B).toBe('Bob'); // the one-line patch
+  });
+
+  it('retains the original Na check as well as adding Bob identity', async () => {
+    const fixed = await runNeedhamSchroederWithLoweFix(
+      await buildNsKeys(),
+      (reply) => ({ ...reply, Na: 'ff'.repeat(16) }),
+    );
+    expect(fixed.accepted).toBe(false);
+    expect(fixed.rejectedReason).toMatch(/nonce mismatch/i);
+    expect(fixed.messages).toHaveLength(2);
   });
 
   it('blocks the Lowe relay that the unpatched protocol accepts (both directions)', async () => {
@@ -101,10 +151,230 @@ describe('Kerberos v5 AS / TGS / AP', () => {
   it('completes the full exchange and mutually authenticates', async () => {
     const run = await runKerberosV5(kdc, service, 'alice', 'correct-horse-battery-staple', now);
     expect(run.apAccepted).toBe(true);
+    expect(run.mutuallyAuthenticated).toBe(true);
     expect(run.apReason).toBeUndefined();
     // AS-REQ/REP, TGS-REQ/REP, AP-REQ/REP
     expect(run.records.map((r) => r.label)).toEqual(['AS-REQ', 'AS-REP', 'TGS-REQ', 'TGS-REP', 'AP-REQ', 'AP-REP']);
     expect(run.apRep).toBeDefined();
+  });
+
+  it('uses unpredictable, non-reused AS nonces even at the same millisecond', async () => {
+    const first = await asExchange(kdc, 'alice', 'correct-horse-battery-staple', now);
+    const second = await asExchange(kdc, 'alice', 'correct-horse-battery-staple', now);
+    const n1 = String(first.records[0].decoded.nonce);
+    const n2 = String(second.records[0].decoded.nonce);
+    expect(n1).toMatch(/^[0-9a-f]{32}$/);
+    expect(n2).toMatch(/^[0-9a-f]{32}$/);
+    expect(n2).not.toBe(n1);
+  });
+
+  it('binds a TGS request checksum to its requested service', async () => {
+    const fixture = await tgsFixture(kdc, now);
+    const changed = { ...fixture.request, sname: 'http/other.lab.example' };
+    await expect(
+      kdc.issueTgsRep(fixture.asRep.tgt, fixture.authenticatorCipher, changed, now, 4 * 60 * MIN),
+    ).rejects.toThrow(/checksum mismatch/i);
+  });
+
+  it('returns the same TGS reply for an identical recent request and rejects a changed replay', async () => {
+    const fixture = await tgsFixture(kdc, now);
+    const first = await kdc.issueTgsRep(
+      fixture.asRep.tgt,
+      fixture.authenticatorCipher,
+      fixture.request,
+      now,
+      4 * 60 * MIN,
+    );
+    const repeat = await kdc.issueTgsRep(
+      fixture.asRep.tgt,
+      fixture.authenticatorCipher,
+      fixture.request,
+      now + 500,
+      4 * 60 * MIN,
+    );
+    expect(repeat.encPartForClient).toEqual(first.encPartForClient);
+    expect(repeat.serviceTicket.cipher).toEqual(first.serviceTicket.cipher);
+
+    await expect(
+      kdc.issueTgsRep(
+        fixture.asRep.tgt,
+        fixture.authenticatorCipher,
+        { ...fixture.request, nonce: '22'.repeat(16) },
+        now + 500,
+        4 * 60 * MIN,
+      ),
+    ).rejects.toThrow(/KRB_AP_ERR_REPEAT/i);
+  });
+
+  it('checks TGS authenticator freshness at both skew boundaries', async () => {
+    for (const off of [-5, 5]) {
+      const k = await freshKdc();
+      freshService(k);
+      const fixture = await tgsFixture(k, now, now + off * MIN);
+      await expect(
+        k.issueTgsRep(fixture.asRep.tgt, fixture.authenticatorCipher, fixture.request, now, 4 * 60 * MIN),
+      ).resolves.toBeDefined();
+    }
+    for (const off of [-6, 6]) {
+      const k = await freshKdc();
+      freshService(k);
+      const fixture = await tgsFixture(k, now, now + off * MIN);
+      await expect(
+        k.issueTgsRep(fixture.asRep.tgt, fixture.authenticatorCipher, fixture.request, now, 4 * 60 * MIN),
+      ).rejects.toThrow(/skew/i);
+    }
+  });
+
+  it('caps a service ticket at its near-expiry TGT', async () => {
+    const near = new KeyDistributionCenter('LAB.EXAMPLE');
+    await near.registerUser('legacy', 'pw', { requirePreauth: false });
+    near.registerService('http/web.lab.example');
+    const asRep = await near.issueAsRep('legacy', 'as-nonce', now, MIN);
+    const clientKey = await near.buildClientKey('legacy');
+    const clear = await decryptAes256CtsHmacSha196(clientKey, 3, asRep.encPartForClient);
+    const part = JSON.parse(new TextDecoder().decode(clear)) as { ksession_tgs_hex: string };
+    const session = Uint8Array.from((part.ksession_tgs_hex.match(/../g) ?? []).map((h) => Number.parseInt(h, 16)));
+    const tgs = await tgsExchange(near, asRep, 'legacy', session, 'http/web.lab.example', now, now);
+    expect(tgs.tgsRep.endtime).toBe(now + MIN);
+  });
+
+  it('rejects substituted AS-REP receipt fields even when the nonce is intact', async () => {
+    for (const [field, value, error] of [
+      ['realm', 'EVIL.EXAMPLE', /realm mismatch/i],
+      ['sname', 'krbtgt/EVIL.EXAMPLE', /server identity mismatch/i],
+      ['endtime', now + 1, /endtime mismatch/i],
+    ] as const) {
+      const k = await freshKdc();
+      const original = k.issueAsRep.bind(k);
+      k.issueAsRep = async (...args: Parameters<KeyDistributionCenter['issueAsRep']>) => {
+        const reply = await original(...args);
+        const key = await k.buildClientKey('alice');
+        const clear = await decryptAes256CtsHmacSha196(key, 3, reply.encPartForClient);
+        const body = JSON.parse(new TextDecoder().decode(clear)) as Record<string, unknown>;
+        body[field] = value;
+        const changed = await encryptAes256CtsHmacSha196(key, 3, jsonBytes(body));
+        return { ...reply, encPartForClient: changed.raw };
+      };
+      await expect(asExchange(k, 'alice', 'correct-horse-battery-staple', now)).rejects.toThrow(error);
+    }
+  });
+
+  it('rejects substituted TGS-REP receipt fields', async () => {
+    for (const [field, value, error] of [
+      ['nonce', '00'.repeat(16), /nonce mismatch/i],
+      ['realm', 'EVIL.EXAMPLE', /realm mismatch/i],
+      ['sname', 'http/other.lab.example', /server identity mismatch/i],
+      ['endtime', now + 1, /ticket fields mismatch/i],
+    ] as const) {
+      const k = await freshKdc();
+      const s = freshService(k);
+      const as = await asExchange(k, 'alice', 'correct-horse-battery-staple', now);
+      const original = k.issueTgsRep.bind(k);
+      k.issueTgsRep = async (...args: Parameters<KeyDistributionCenter['issueTgsRep']>) => {
+        const reply = await original(...args);
+        const clear = await decryptAes256CtsHmacSha196(as.clientTgsKey, 8, reply.encPartForClient);
+        const body = JSON.parse(new TextDecoder().decode(clear)) as Record<string, unknown>;
+        body[field] = value;
+        const changed = await encryptAes256CtsHmacSha196(as.clientTgsKey, 8, jsonBytes(body));
+        return { ...reply, encPartForClient: changed.raw };
+      };
+      await expect(
+        tgsExchange(k, as.asRep, 'alice', as.clientTgsKey, s.name, now, now),
+      ).rejects.toThrow(error);
+    }
+  });
+
+  it('rejects AP authenticators whose client identity or realm does not match the ticket', async () => {
+    const run = await runKerberosV5(kdc, service, 'alice', 'correct-horse-battery-staple', now);
+    for (const identity of [
+      { crealm: service.realm, cname: 'bob' },
+      { crealm: 'OTHER.EXAMPLE', cname: 'alice' },
+    ]) {
+      const auth = await encryptAes256CtsHmacSha196(
+        run.clientSvcKey,
+        11,
+        jsonBytes({ ...identity, ctime: now, cusec: 333, cksum: 'ap-req' }),
+      );
+      const checked = await apExchange(
+        new ServicePrincipal(service.name, service.realm, service.keyHex),
+        run.serviceTicket,
+        identity.cname,
+        run.clientSvcKey,
+        now,
+        now,
+        undefined,
+        auth.raw,
+      );
+      expect(checked.accepted).toBe(false);
+      expect(checked.reason).toMatch(/identity mismatch/i);
+    }
+  });
+
+  it('rejects a ticket named for a different service even when both services share a key', async () => {
+    const run = await runKerberosV5(kdc, service, 'alice', 'correct-horse-battery-staple', now);
+    const other = new ServicePrincipal('http/other.lab.example', service.realm, service.keyHex);
+    const checked = await apExchange(other, run.serviceTicket, 'alice', run.clientSvcKey, now, now);
+    expect(checked.accepted).toBe(false);
+    expect(checked.reason).toMatch(/not for this service/i);
+  });
+
+  it('applies the same skew allowance at both ticket lifetime boundaries', async () => {
+    const run = await runKerberosV5(kdc, service, 'alice', 'correct-horse-battery-staple', now);
+    const serviceKey = Uint8Array.from((service.keyHex.match(/../g) ?? []).map((h) => Number.parseInt(h, 16)));
+    const clear = await decryptAes256CtsHmacSha196(serviceKey, 2, run.serviceTicket.cipher);
+    const original = JSON.parse(new TextDecoder().decode(clear)) as {
+      starttime: number;
+      endtime: number;
+      [key: string]: unknown;
+    };
+    const check = async (starttime: number, endtime: number) => {
+      const sealed = await encryptAes256CtsHmacSha196(serviceKey, 2, jsonBytes({ ...original, starttime, endtime }));
+      return apExchange(
+        new ServicePrincipal(service.name, service.realm, service.keyHex),
+        { ...run.serviceTicket, cipher: sealed.raw },
+        'alice',
+        run.clientSvcKey,
+        now,
+        now,
+      );
+    };
+
+    await expect(check(now + 5 * MIN, now + 60 * MIN)).resolves.toMatchObject({ accepted: true });
+    await expect(check(now + 5 * MIN + 1, now + 60 * MIN)).resolves.toMatchObject({ accepted: false, reason: 'ticket not yet valid' });
+    await expect(check(now - 60 * MIN, now - 5 * MIN)).resolves.toMatchObject({ accepted: true });
+    await expect(check(now - 60 * MIN, now - 5 * MIN - 1)).resolves.toMatchObject({ accepted: false, reason: 'ticket expired' });
+  });
+
+  it('requires the client to decrypt AP-REP and verify both echoed time fields', async () => {
+    const run = await runKerberosV5(kdc, service, 'alice', 'correct-horse-battery-staple', now);
+    await expect(verifyApRep(run.clientSvcKey, run.apRep as Uint8Array, run.lastAuth)).resolves.toBeUndefined();
+
+    const wrongEcho = await encryptAes256CtsHmacSha196(
+      run.clientSvcKey,
+      12,
+      jsonBytes({ ctime: run.lastAuth.ctime, cusec: run.lastAuth.cusec + 1, subkey: 'none' }),
+    );
+    await expect(verifyApRep(run.clientSvcKey, wrongEcho.raw, run.lastAuth)).rejects.toThrow(/timestamp mismatch/i);
+
+    const tampered = (run.apRep as Uint8Array).slice();
+    tampered[tampered.length - 1] ^= 1;
+    await expect(verifyApRep(run.clientSvcKey, tampered, run.lastAuth)).rejects.toThrow(/HMAC/i);
+  });
+
+  it('retains a future-edge authenticator until it leaves the full skew window', async () => {
+    const future = now + 5 * MIN;
+    const run = await runKerberosV5(kdc, service, 'alice', 'correct-horse-battery-staple', future, now);
+    expect(run.apAccepted).toBe(true);
+    const replayed = await replayApReq(
+      service,
+      run.serviceTicket,
+      run.lastAuth.cname,
+      run.clientSvcKey,
+      run.lastApReq as Uint8Array,
+      now + 6 * MIN,
+    );
+    expect(replayed.accepted).toBe(false);
+    expect(replayed.reason).toBe('replay cache hit');
   });
 
   it('rejects the wrong password at the AS exchange', async () => {
@@ -120,13 +390,14 @@ describe('Kerberos v5 AS / TGS / AP', () => {
     }
   });
 
-  it('rejects a client clock skewed beyond 5 minutes', async () => {
+  it('rejects a client clock skewed beyond 5 minutes at the TGS or AP check', async () => {
     for (const off of [6, 15, -6, -30]) {
       const k = await freshKdc();
       const s = freshService(k);
-      const run = await runKerberosV5(k, s, 'alice', 'correct-horse-battery-staple', now + off * MIN, now);
-      expect(run.apAccepted, `offset ${off}min`).toBe(false);
-      expect(run.apReason).toMatch(/skew/i);
+      await expect(
+        runKerberosV5(k, s, 'alice', 'correct-horse-battery-staple', now + off * MIN, now),
+        `offset ${off}min`,
+      ).rejects.toThrow(/skew/i);
     }
   });
 
@@ -134,7 +405,7 @@ describe('Kerberos v5 AS / TGS / AP', () => {
     const run = await runKerberosV5(kdc, service, 'alice', 'correct-horse-battery-staple', now);
     expect(run.apAccepted).toBe(true);
     const { cname, ctime, cusec } = run.lastAuth;
-    const replayKey = `${cname}:${ctime}:${cusec}`;
+    const replayKey = `${service.name}:${service.realm}:${cname}:${ctime}:${cusec}`;
     // The accepted AP-REQ is now in the replay cache; the exact same authenticator must be refused.
     expect(service.hasReplay(replayKey)).toBe(true);
   });
@@ -193,6 +464,28 @@ describe('Pre-authentication (PA-ENC-TIMESTAMP)', () => {
     await kdc.registerUser('alice', 'correct-horse-battery-staple');
     expect(kdc.requiresPreauth('alice')).toBe(true);
     await expect(kdc.issueAsRep('alice', 'n', now, 8 * HOUR)).rejects.toThrow(KDC_ERR_PREAUTH_REQUIRED);
+  });
+
+  it('rejects a valid encrypted timestamp mislabeled as another PA-DATA type', async () => {
+    const kdc = new KeyDistributionCenter('LAB.EXAMPLE');
+    await kdc.registerUser('alice', 'correct-horse-battery-staple');
+    const key = await kdc.buildClientKey('alice');
+    const stamp = await encryptAes256CtsHmacSha196(
+      key,
+      1,
+      jsonBytes({ patimestamp: now, pausec: 0 }),
+    );
+    const mislabeled: PaEncTimestamp = { padataType: 99, cipher: stamp.raw };
+    await expect(kdc.issueAsRep('alice', 'n', now, 8 * HOUR, mislabeled)).rejects.toThrow(/PADATA_TYPE_NOSUPP/i);
+  });
+
+  it('stores the derived long-term key rather than the plaintext password', async () => {
+    const kdc = new KeyDistributionCenter('LAB.EXAMPLE');
+    await kdc.registerUser('alice', 'correct-horse-battery-staple');
+    const account = kdc.users.get('alice') as unknown as Record<string, unknown>;
+    expect(account).not.toHaveProperty('password');
+    expect(account.key).toBeInstanceOf(Uint8Array);
+    expect((account.key as Uint8Array)).toHaveLength(32);
   });
 
   it('sets pre-authent on the TGT only when pre-auth actually happened', async () => {

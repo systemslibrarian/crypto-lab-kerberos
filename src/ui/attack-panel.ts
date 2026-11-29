@@ -152,8 +152,8 @@ export async function renderAttackPanel(nowMs: number, serviceEndtime: number): 
         },
         {
           id: 'replay-2', label: 'Replayed authenticator', ok: !second.accepted,
-          attack: `Resend the identical authenticator a moment later. The ciphertext and HMAC still verify perfectly.`,
-          stops: `The <b>replay cache</b>: the service already stored that exact tuple, so the duplicate is refused even though the crypto is valid.`,
+          attack: `Submit the same authenticator fields a moment later. This grouped card re-encrypts them with a fresh confounder, so it demonstrates duplicate-tuple detection rather than an identical-ciphertext replay.`,
+          stops: `The <b>replay cache</b>: the service already stored that exact tuple, so the duplicate is refused. Use the dedicated replay button above for the stronger byte-for-byte captured-ciphertext exhibit.`,
           detail: second.reason,
         },
       ],
@@ -176,14 +176,14 @@ export async function renderAttackPanel(nowMs: number, serviceEndtime: number): 
       cards: [
         {
           id: 'window', label: 'Ticket validity window', ok: !validity.accepted,
-          attack: `Use a ticket past its <code>endtime</code>, hoping the service does not check. Run live against <em>this page's</em> service ticket, presented one hour after it lapses.`,
-          stops: `The service checks <code>starttime ≤ now ≤ endtime</code> (plus the skew allowance). An expired ticket forces the client back to the KDC for a fresh one.`,
+          attack: `Use a ticket past its <code>endtime</code>, hoping the service does not check. This card is a time-window calculation over <em>this page's</em> service-ticket endtime, one hour after it lapses; the main AP flow separately performs the real service check.`,
+          stops: `The service checks the ticket lifetime with its allowable skew. An expired ticket forces the client back to the KDC for a fresh one.`,
           detail: validity.reason,
         },
         {
-          id: 'ptt', label: term('Pass-the-ticket', 'An attack where a stolen but still-valid service ticket is reused directly — possession of the ticket material is sufficient to authenticate as its owner until it expires.'), ok: !ptt.accepted,
-          attack: `Steal a still-valid service ticket from a client and present it yourself — Kerberos has no binding to the machine, so possession = access.`,
-          stops: `Only <b>expiry</b>. This is an honest caveat, not a solved problem: within the ticket lifetime, ${term('pass-the-ticket', 'Reusing stolen, still-valid Kerberos ticket material to impersonate its owner.')} works. Short lifetimes and endpoint protection are the real mitigations.`,
+          id: 'ptt', label: term('Pass-the-ticket', 'An attack where stolen, still-valid ticket-and-session-key credential material is used to construct a fresh authenticator and impersonate its owner until expiry.'), ok: !ptt.accepted,
+          attack: `Steal a still-valid service ticket together with its session key and construct a fresh authenticator. This card illustrates only the remaining ticket lifetime; it does not execute an AP exchange.`,
+          stops: `Only <b>expiry</b>. This is an honest caveat, not a solved problem: within the ticket lifetime, ${term('pass-the-ticket', 'Using stolen ticket-and-session-key credential material to impersonate its owner.')} can work. Short lifetimes and endpoint protection are the real mitigations.`,
           detail: ptt.reason,
         },
       ],

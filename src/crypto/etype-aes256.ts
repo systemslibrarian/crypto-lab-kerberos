@@ -12,7 +12,7 @@ export type ETypeCipherText = {
   raw: Uint8Array;
 };
 
-function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
+export function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) {
     return false;
   }
@@ -21,6 +21,16 @@ function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
     mismatch |= a[i] ^ b[i];
   }
   return mismatch === 0;
+}
+
+/**
+ * RFC 3961 simplified-profile keyed checksum, truncated to HMAC-SHA1-96.
+ * This is a full-byte comparison/derivation in ordinary JavaScript; it is not
+ * a platform constant-time or zeroization guarantee.
+ */
+export async function keyedChecksumSha196(baseKey: Uint8Array, usage: number, data: Uint8Array): Promise<Uint8Array> {
+  const { ki } = await deriveKeKi(baseKey, usage);
+  return hmac(sha1, ki, data).slice(0, HMAC_SIZE);
 }
 
 function randomBytes(length: number): Uint8Array {
@@ -51,8 +61,7 @@ export async function encryptAes256CtsHmacSha196(baseKey: Uint8Array, usage: num
   const confounder = randomBytes(CONFOUNDER_SIZE);
   const clear = concat(confounder, plaintext);
   const body = await ctsCbcEncrypt(ke, clear);
-  const fullMac = hmac(sha1, ki, clear);
-  const checksum = fullMac.slice(0, HMAC_SIZE);
+  const checksum = hmac(sha1, ki, clear).slice(0, HMAC_SIZE);
   return { body, checksum, raw: concat(body, checksum) };
 }
 

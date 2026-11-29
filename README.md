@@ -18,7 +18,7 @@ Kerberos (RFC 4120) is a trusted-third-party authentication protocol developed a
 
 **[systemslibrarian.github.io/crypto-lab-kerberos](https://systemslibrarian.github.io/crypto-lab-kerberos/)**
 
-Users can step through the original Needham-Schroeder flow, watch the Lowe attack succeed against it, then apply Lowe's fix and watch **the same relay re-run against the patched protocol** — Mallory is still on the wire, Bob still answers, and Alice aborts at message 2 on the identity mismatch. From there, run the full Kerberos v5 AS/TGS/AP flow with real AES-256-CTS-HMAC-SHA1 encrypted tickets, pre-authentication, and a replay button that re-submits the captured AP-REQ bytes verbatim. The clock can be skewed live to watch replay and expiration defenses fire.
+Users can step through the original Needham-Schroeder flow, watch the Lowe attack succeed against it, then apply Lowe's fix and watch **the same relay re-run against the patched protocol** — Mallory is still on the wire, Bob still answers, and Alice aborts at message 2 on the identity mismatch. From there, run a protocol-shaped Kerberos v5 AS/TGS/AP teaching model with real AES-256-CTS-HMAC-SHA1 encrypted tickets, pre-authentication, mandatory request/reply bindings represented by the model, and a replay button that re-submits the captured AP-REQ bytes verbatim. The clock can be skewed live to watch replay and expiration defenses fire.
 
 The lab is built as a clickable timeline of four eras. The first three are one story — protocol published, attack found, one-line fix. Kerberos is not the redesign that followed: it comes from the shared-key side of the same 1978 paper, hardened by Denning-Sacco timestamps, and its v5 specification (RFC 1510, 1993) predates Lowe's attack. The rail says so on screen. Teaching aids layered on top for a first-time reader:
 
@@ -30,22 +30,23 @@ The lab is built as a clickable timeline of four eras. The first three are one s
 6. **Self-teaching clock slider** — the ±5-minute tolerance is marked on the track with a live "within tolerance / SKEW" badge, so the skew defense is discoverable by dragging rather than only after a failure.
 7. **In-app scope panel** — an on-screen statement of what the demo models faithfully, what it deliberately omits (ASN.1/DER, cross-realm, the PAC), and where exactness is compressed, so the limits are visible without reading the source.
 
-Every outcome shown is computed live in the browser against the real cryptography; none of the teaching layer fakes a result. Concretely, that means:
+Every outcome shown is computed live in the browser, but not every card executes a complete RFC exchange: the app labels its arithmetic-only lifetime illustrations and its JSON protocol model explicitly. Concretely:
 
 - The **Lowe fix** scenario runs Mallory's relay against the fixed protocol and reports whether Alice aborted — it is not an attacker-free run relabelled as a defense.
 - **Replay last AP-REQ** re-submits the captured authenticator ciphertext to the service, which decrypts it and verifies its HMAC-SHA1-96 before refusing it on freshness. It is not a cache lookup.
-- The **ticket-expiry** card is fed a genuinely expired ticket, and **AS-REP roasting** is demonstrated by issuing an AS-REP for a pre-auth-disabled account and cracking its `enc-part` from a dictionary in the browser — every pass/fail glyph in the threat panel comes from a value one of these runs returned.
+- The **ticket-expiry** and **pass-the-ticket** cards are time-window illustrations over the current service-ticket lifetime; the main AP flow separately executes the actual service-side lifetime check. **AS-REP roasting** is demonstrated by issuing an AS-REP for a pre-auth-disabled account and cracking its `enc-part` from a dictionary in the browser.
 - **Pre-authentication** (PA-ENC-TIMESTAMP, key usage 1) is implemented and verified by the KDC, so the `pre-authent` ticket flag in the inspector is earned rather than decorative — and the roastable account is the exhibit for what happens without it.
 
 ## Scope and Limitations
 
 The same statement is shown in the app itself, in the **What this demo is, and is not** panel.
 
-- **The cryptography is real; the encoding is not.** aes256-cts-hmac-sha1-96, the RFC 3961 DK/DR derivation, PBKDF2 × 4096, and the RFC 4120 key usage numbers are implemented as specified. But ticket bodies, authenticators, and everything shown under "Raw bytes" are **JSON** that is then encrypted — RFC 4120 puts ASN.1/DER on the wire.
+- **The cryptography is real; the encoding is not.** aes256-cts-hmac-sha1-96 (etype 18), the RFC 3961 DK/DR derivation, and the RFC 4120 key usage numbers are implemented as specified. The PBKDF2 count 4096 is RFC 3962's legacy/default-when-parameters-are-absent interpretation, not current password-hardening guidance. Ticket bodies, authenticators, and everything shown under "Raw bytes" are **JSON** that is then encrypted — RFC 4120 puts ASN.1/DER on the wire.
 - **One realm.** No cross-realm referrals, no inter-realm krbtgt, no trust hierarchy.
 - **No PAC.** The Active Directory authorization-data blob and its signatures are absent, so nothing here shows how Kerberos carries authorization rather than authentication.
-- **Pre-authentication is PA-ENC-TIMESTAMP only.** No PKINIT, no FAST armoring, no hardware or OTP pre-auth types. The AS exchange is modelled on the KDC clock, so the clock slider demonstrates skew at the AP exchange; a real KDC would also reject a skewed AS-REQ — MIT krb5 answers that one with `KRB_AP_ERR_SKEW` (code 37) and reserves `KDC_ERR_PREAUTH_FAILED` for a timestamp that did not decrypt.
-- **No network, no ccache.** No port 88, no DNS SRV discovery, no on-disk credential cache — the `klist -e` inspector is a rendering. One etype (18), one kvno, no negotiation or key rotation.
+- **Pre-authentication is PA-ENC-TIMESTAMP only.** No PKINIT, no FAST armoring, no hardware or OTP pre-auth types. The AS exchange is modelled on the KDC clock, so the clock slider demonstrates the required skew checks at the TGS and AP exchanges; a real KDC would also reject a skewed AS-REQ — MIT krb5 answers that one with `KRB_AP_ERR_SKEW` (code 37) and reserves `KDC_ERR_PREAUTH_FAILED` for a timestamp that did not decrypt.
+- **No network, no ccache.** No port 88, no DNS SRV discovery, no on-disk credential cache — the `klist -e` inspector is a rendering. Etype 18 is retained as a historical/interoperability profile; RFC 8009 etype 20 is the modern AES-256/HMAC-SHA-384 comparison. There is one etype, one kvno, no negotiation or key rotation.
+- **Teaching JavaScript, not production secret handling.** The AES/HMAC code and full-byte tag comparison do not establish a platform constant-time guarantee. JavaScript strings, derived keys, decrypted JSON, and awaited intermediate values cannot be reliably zeroized. Published vectors prove byte-level interoperability, not timing resistance, dependency-wide audit coverage, or memory erasure.
 - The 1978/1995 scenarios use **RSA-OAEP** because that is what the browser offers; Needham-Schroeder predates OAEP, and the relay property the attack turns on is unaffected by the padding.
 
 ## What Can Go Wrong
@@ -54,7 +55,7 @@ The same statement is shown in the app itself, in the **What this demo is, and i
 - **KDC compromise** - the KDC is a single point of trust; theft of the krbtgt key lets an attacker mint arbitrary tickets ("golden ticket") for any principal.
 - **Replay without a working replay cache** - captured authenticators can be replayed within their lifetime if the service does not retain and check them.
 - **Weak principal passwords** - service and account keys derived from weak passwords are exposed to offline cracking of pre-auth data and service tickets (Kerberoasting-style attacks).
-- **Ticket theft** - possession of a ticket is sufficient to use it; stolen ticket material can be reused (pass-the-ticket) until it expires.
+- **Ticket theft** - a ticket alone is insufficient; stolen usable credential material (the ticket together with its session key) lets an attacker construct fresh authenticators and may be reused in pass-the-ticket attacks until expiry.
 
 ## Real-World Usage
 
@@ -62,7 +63,7 @@ The same statement is shown in the app itself, in the **What this demo is, and i
 - **MIT Kerberos** and **Heimdal** are the reference open-source implementations.
 - **FreeIPA / Red Hat IdM** builds enterprise identity management on a Kerberos KDC.
 - **Hadoop, NFSv4, and other services** authenticate via Kerberos through GSSAPI/SPNEGO.
-- **Standards** - RFC 4120 specifies Kerberos v5; RFC 3962 adds the AES-CTS-HMAC-SHA1 encryption types used here.
+- **Standards** - RFC 4120 specifies Kerberos v5; RFC 3962 adds the historical AES-CTS-HMAC-SHA1 encryption types used here; RFC 8009 defines the AES/HMAC-SHA2 comparison profile, including etype 20.
 
 ## How to Run Locally
 
@@ -83,8 +84,9 @@ npm run dev
 
 ## Why You Can Trust the Crypto
 
-The cryptography is not a simulation, and it is not merely self-consistent — it
-is validated against the **published RFC known-answer vectors**:
+The cryptography is not a simulation, and it is not merely self-consistent — its
+byte-level results are validated against **published RFC known-answer vectors**.
+That does not make this JavaScript implementation constant-time or production-safe:
 
 - **n-fold** — every vector in RFC 3961 §A.1 (`test/nfold.test.ts`).
 - **string-to-key** (PBKDF2 → n-fold → DR/DK) — the RFC 3962 §B sample

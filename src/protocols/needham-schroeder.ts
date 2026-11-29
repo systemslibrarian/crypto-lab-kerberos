@@ -62,7 +62,10 @@ export async function buildNsKeys(): Promise<KeyPairMap> {
   };
 }
 
-export async function runNeedhamSchroeder(keys: KeyPairMap): Promise<{ messages: NSMessage[]; accepted: boolean }> {
+export async function runNeedhamSchroeder(
+  keys: KeyPairMap,
+  mutateMessage2?: (reply: Record<string, string>) => Record<string, string>,
+): Promise<{ messages: NSMessage[]; accepted: boolean; rejectedReason: string | null }> {
   const na = randomNonce();
 
   const m1Obj = { Na: na, A: 'Alice' };
@@ -79,7 +82,7 @@ export async function runNeedhamSchroeder(keys: KeyPairMap): Promise<{ messages:
   const m1Recv = await decryptJson(keys.Bob.privateKey, m1Cipher);
   const nb = randomNonce();
 
-  const m2Obj = { Na: m1Recv.Na, Nb: nb };
+  const m2Obj = mutateMessage2?.({ Na: m1Recv.Na, Nb: nb }) ?? { Na: m1Recv.Na, Nb: nb };
   const m2Cipher = await encryptJson(keys.Alice.publicKey, m2Obj);
   const m2: NSMessage = {
     from: 'Bob',
@@ -91,6 +94,9 @@ export async function runNeedhamSchroeder(keys: KeyPairMap): Promise<{ messages:
   };
 
   const m2Recv = await decryptJson(keys.Alice.privateKey, m2Cipher);
+  if (m2Recv.Na !== na) {
+    return { messages: [m1, m2], accepted: false, rejectedReason: 'nonce mismatch: message 2 did not echo Na' };
+  }
   const m3Obj = { Nb: m2Recv.Nb };
   const m3Cipher = await encryptJson(keys.Bob.publicKey, m3Obj);
   const m3: NSMessage = {
@@ -105,5 +111,5 @@ export async function runNeedhamSchroeder(keys: KeyPairMap): Promise<{ messages:
   const m3Recv = await decryptJson(keys.Bob.privateKey, m3Cipher);
   const accepted = m3Recv.Nb === nb;
 
-  return { messages: [m1, m2, m3], accepted };
+  return { messages: [m1, m2, m3], accepted, rejectedReason: accepted ? null : 'nonce mismatch: message 3 did not echo Nb' };
 }

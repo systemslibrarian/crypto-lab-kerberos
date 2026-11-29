@@ -1,6 +1,19 @@
-import { decryptAes256CtsHmacSha196, encryptAes256CtsHmacSha196 } from '../crypto/etype-aes256';
+import {
+  decryptAes256CtsHmacSha196,
+  encryptAes256CtsHmacSha196,
+  keyedChecksumSha196,
+} from '../crypto/etype-aes256';
 import { stringToKeyAes256 } from '../crypto/pbkdf2-string2key';
-import { KeyDistributionCenter, type AsRep, type EncTicket, type PaEncTimestamp, type TicketBody, type TgsRep } from '../principals/kdc';
+import {
+  KeyDistributionCenter,
+  type AsRep,
+  type EncTicket,
+  type PaEncTimestamp,
+  type TicketBody,
+  type TgsAuthenticator,
+  type TgsRep,
+  type TgsRequestBody,
+} from '../principals/kdc';
 import { ServicePrincipal } from '../principals/service';
 
 export type KerberosParty = 'Client' | 'KDC' | 'Service';
@@ -16,12 +29,14 @@ export type FlowRecord = {
 export type KerberosRun = {
   records: FlowRecord[];
   apAccepted: boolean;
+  /** True only after the client decrypts AP-REP and verifies its echoed time. */
+  mutuallyAuthenticated: boolean;
   apReason?: string;
   apRep?: Uint8Array;
   tgt: EncTicket;
   serviceTicket: EncTicket;
   clientSvcKey: Uint8Array;
-  lastAuth: { cname: string; ctime: number; cusec: number };
+  lastAuth: { crealm: string; cname: string; ctime: number; cusec: number };
   /**
    * The exact AP-REQ authenticator ciphertext that went over the wire, kept so
    * the UI can re-submit these *bytes* — not a lookup key — and watch the
@@ -65,6 +80,12 @@ function randomUsec(): number {
   return Number(buf[0] % 1_000_000);
 }
 
+function randomNonce(): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return toHex(bytes);
+}
+
 export const DEFAULT_SKEW_MS = 5 * 60 * 1000;
 
 // RFC 4120 §7.5.1 key usage 1 — PA-ENC-TIMESTAMP under the client long-term key.
@@ -76,7 +97,7 @@ export async function asExchange(
   password: string,
   kdcNowMs: number,
 ): Promise<{ asRep: AsRep; clientTgsKey: Uint8Array; records: FlowRecord[] }> {
-  const nonce = `${kdcNowMs}-${clientName}`;
+  const nonce = randomNonce();
   const clientLongTerm = await stringToKeyAes256(password, `${kdc.realm}${clientName}`);
 
   // Pre-authentication: the client encrypts a timestamp under its own long-term
@@ -98,6 +119,15 @@ export async function asExchange(
   // reply to this request (RFC 4120 §3.1.5) — defeats AS-REP replay/substitution.
   if (part.nonce !== nonce) {
     throw new Error('AS-REP nonce mismatch');
+  }
+  if (part.realm !== kdc.realm || asRep.realm !== kdc.realm) {
+    throw new Error('AS-REP realm mismatch');
+  }
+  if (part.sname !== kdc.tgsPrincipal || asRep.sname !== kdc.tgsPrincipal) {
+    throw new Error('AS-REP server identity mismatch');
+  }
+  if (part.endtime !== asRep.endtime) {
+    throw new Error('AS-REP endtime mismatch');
   }
 
   const records: FlowRecord[] = [
@@ -143,12 +173,37 @@ export async function tgsExchange(
 ): Promise<{ tgsRep: TgsRep; clientSvcKey: Uint8Array; records: FlowRecord[] }> {
   // The authenticator carries the client's (possibly skewed) clock; the KDC
   // mints the service ticket against its own clock.
-  const auth = { cname: clientName, ctime: clientNowMs, cusec: randomUsec() };
+  const request: TgsRequestBody = {
+    realm: kdc.realm,
+    sname: serviceName,
+    nonce: randomNonce(),
+    till: kdcNowMs + 4 * 60 * 60 * 1000,
+  };
+  const cksum = await keyedChecksumSha196(clientTgsKey, 6, jsonBytes(request));
+  const auth: TgsAuthenticator = {
+    crealm: kdc.realm,
+    cname: clientName,
+    ctime: clientNowMs,
+    cusec: randomUsec(),
+    cksum: toHex(cksum),
+  };
   const authCipher = await encryptAes256CtsHmacSha196(clientTgsKey, 7, jsonBytes(auth));
-  const tgsRep = await kdc.issueTgsRep(asRep.tgt, authCipher.raw, serviceName, kdcNowMs, 4 * 60 * 60 * 1000);
+  const tgsRep = await kdc.issueTgsRep(asRep.tgt, authCipher.raw, request, kdcNowMs, 4 * 60 * 60 * 1000);
 
   const encClient = await decryptAes256CtsHmacSha196(clientTgsKey, 8, tgsRep.encPartForClient);
-  const clear = parse<{ ksession_svc_hex: string }>(encClient);
+  const clear = parse<{ ksession_svc_hex: string; nonce: string; realm: string; sname: string; endtime: number }>(encClient);
+  if (clear.nonce !== request.nonce || tgsRep.nonce !== request.nonce) {
+    throw new Error('TGS-REP nonce mismatch');
+  }
+  if (clear.realm !== request.realm || tgsRep.realm !== request.realm) {
+    throw new Error('TGS-REP realm mismatch');
+  }
+  if (clear.sname !== request.sname || tgsRep.sname !== request.sname) {
+    throw new Error('TGS-REP server identity mismatch');
+  }
+  if (clear.endtime !== tgsRep.endtime || tgsRep.serviceTicket.etype !== 18) {
+    throw new Error('TGS-REP ticket fields mismatch');
+  }
 
   const records: FlowRecord[] = [
     {
@@ -156,14 +211,20 @@ export async function tgsExchange(
       from: 'Client',
       to: 'KDC',
       bytesHex: toHex(authCipher.raw),
-      decoded: auth as unknown as Record<string, string | number>,
+      decoded: {
+        ...auth,
+        nonce: request.nonce,
+        realm: request.realm,
+        sname: request.sname,
+        till: request.till,
+      },
     },
     {
       label: 'TGS-REP',
       from: 'KDC',
       to: 'Client',
       bytesHex: toHex(tgsRep.serviceTicket.cipher),
-      decoded: { endtime: tgsRep.endtime, etype: '18', sname: serviceName },
+      decoded: { nonce: tgsRep.nonce, realm: tgsRep.realm, endtime: tgsRep.endtime, etype: '18', sname: tgsRep.sname },
     },
   ];
 
@@ -201,8 +262,14 @@ export async function apExchange(
   const ticket = parse<TicketBody>(ticketClear);
 
   // The service validates the ticket lifetime against its own clock.
-  if (serviceNowMs < ticket.starttime || serviceNowMs > ticket.endtime) {
+  if (serviceNowMs < ticket.starttime - skewMs) {
+    return { accepted: false, reason: 'ticket not yet valid', records: [], cryptoVerified: false };
+  }
+  if (serviceNowMs > ticket.endtime + skewMs) {
     return { accepted: false, reason: 'ticket expired', records: [], cryptoVerified: false };
+  }
+  if (ticket.sname !== service.name || ticket.realm !== service.realm) {
+    return { accepted: false, reason: 'ticket is not for this service', records: [], cryptoVerified: false };
   }
 
   // The client stamps the authenticator with its own (possibly skewed) clock —
@@ -212,6 +279,7 @@ export async function apExchange(
     authCipherRaw = resubmitAuthCipher;
   } else {
     const auth = {
+      crealm: ticket.realm,
       cname: clientName,
       ctime: clientNowMs,
       cusec: randomUsec(),
@@ -224,7 +292,7 @@ export async function apExchange(
   // HMAC does not verify, so reaching the next statement is proof the cipher and
   // tag were good — including on the replay path.
   const authClear = await decryptAes256CtsHmacSha196(fromHex(ticket.session_key_hex), 11, authCipherRaw);
-  const authOnService = parse<{ cname: string; ctime: number; cusec: number; cksum?: string }>(authClear);
+  const authOnService = parse<{ crealm: string; cname: string; ctime: number; cusec: number; cksum?: string }>(authClear);
   const record: FlowRecord = {
     label: 'AP-REQ',
     from: 'Client',
@@ -234,8 +302,12 @@ export async function apExchange(
   };
   const base = { apReqCipher: authCipherRaw, cryptoVerified: true };
 
-  const replayKey = `${authOnService.cname}:${authOnService.ctime}:${authOnService.cusec}`;
-  service.pruneReplay(skewMs, serviceNowMs);
+  if (authOnService.cname !== ticket.client_principal || authOnService.crealm !== ticket.realm) {
+    return { ...base, accepted: false, reason: 'ticket and authenticator identity mismatch', records: [record] };
+  }
+
+  const replayKey = `${service.name}:${authOnService.crealm}:${authOnService.cname}:${authOnService.ctime}:${authOnService.cusec}`;
+  service.pruneReplay(serviceNowMs);
   if (service.hasReplay(replayKey)) {
     return { ...base, accepted: false, reason: 'replay cache hit', records: [record] };
   }
@@ -244,9 +316,9 @@ export async function apExchange(
     return { ...base, accepted: false, reason: 'clock skew exceeded', records: [record] };
   }
 
-  service.rememberReplay(replayKey, serviceNowMs);
+  service.rememberReplay(replayKey, authOnService.ctime + skewMs);
 
-  const apRepPlain = jsonBytes({ ctime: authOnService.ctime, cusec: authOnService.cusec, subkey: 'none', seq: 1 });
+  const apRepPlain = jsonBytes({ ctime: authOnService.ctime, cusec: authOnService.cusec, subkey: 'none' });
   const apRep = await encryptAes256CtsHmacSha196(fromHex(ticket.session_key_hex), 12, apRepPlain);
 
   return {
@@ -260,10 +332,22 @@ export async function apExchange(
         from: 'Service',
         to: 'Client',
         bytesHex: toHex(apRep.raw),
-        decoded: { ctime: authOnService.ctime, cusec: authOnService.cusec, seq: 1, subkey: 'none' },
+        decoded: { ctime: authOnService.ctime, cusec: authOnService.cusec, subkey: 'none' },
       },
     ],
   };
+}
+
+export async function verifyApRep(
+  clientSvcKey: Uint8Array,
+  apRep: Uint8Array,
+  sentAuth: { ctime: number; cusec: number },
+): Promise<void> {
+  const clear = await decryptAes256CtsHmacSha196(clientSvcKey, 12, apRep);
+  const reply = parse<{ ctime: number; cusec: number }>(clear);
+  if (reply.ctime !== sentAuth.ctime || reply.cusec !== sentAuth.cusec) {
+    throw new Error('AP-REP timestamp mismatch');
+  }
 }
 
 /**
@@ -308,13 +392,27 @@ export async function runKerberosV5(
   // Recover the authenticator we just sent so the UI can replay it on demand.
   const lastAuthRecord = ap.records.find((r) => r.label === 'AP-REQ');
   const lastAuth = lastAuthRecord
-    ? (lastAuthRecord.decoded as unknown as { cname: string; ctime: number; cusec: number })
-    : { cname: clientName, ctime: clientNowMs, cusec: 0 };
+    ? (lastAuthRecord.decoded as unknown as { crealm: string; cname: string; ctime: number; cusec: number })
+    : { crealm: kdc.realm, cname: clientName, ctime: clientNowMs, cusec: 0 };
+
+  let mutuallyAuthenticated = false;
+  let apReason = ap.reason;
+  if (ap.accepted && ap.apRep) {
+    try {
+      await verifyApRep(tgs.clientSvcKey, ap.apRep, lastAuth);
+      mutuallyAuthenticated = true;
+    } catch (error) {
+      apReason = error instanceof Error ? error.message : String(error);
+    }
+  } else if (ap.accepted) {
+    apReason = 'AP-REP missing';
+  }
 
   return {
     records: [...as.records, ...tgs.records, ...ap.records],
-    apAccepted: ap.accepted,
-    apReason: ap.reason,
+    apAccepted: ap.accepted && mutuallyAuthenticated,
+    mutuallyAuthenticated,
+    apReason,
     apRep: ap.apRep,
     tgt: as.asRep.tgt,
     serviceTicket: tgs.tgsRep.serviceTicket,

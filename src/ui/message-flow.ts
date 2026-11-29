@@ -184,11 +184,11 @@ const KRB_PARTIES: readonly KerberosParty[] = ['Client', 'KDC', 'Service'];
 function krbNarrative(label: string): string {
   const map: Record<string, string> = {
     'AS-REQ': '<b>Client</b> asks the KDC\u2019s Authentication Service for a Ticket-Granting Ticket. It carries <b>PA-ENC-TIMESTAMP</b> — a timestamp encrypted under the password-derived key, proving the client already holds that key. That is <em>pre-authentication</em>, and the KDC verifies it before replying. No password itself is sent — just the principal name, realm, a nonce, and that encrypted timestamp.',
-    'AS-REP': 'KDC returns the <b>TGT</b> (encrypted with the krbtgt key — opaque to the client) plus a session key encrypted under the client\u2019s long-term key, derived from the password via PBKDF2-HMAC-SHA1 × 4096.',
+    'AS-REP': 'KDC returns the <b>TGT</b> (encrypted with the krbtgt key — opaque to the client) plus a session key encrypted under the client\u2019s long-term key. This demo derives that key with RFC 3962\u2019s legacy/default-when-parameters-are-absent PBKDF2 count of 4096; that is not current password-hardening guidance.',
     'TGS-REQ': 'Client presents the TGT plus a fresh <b>authenticator</b> (cname + ctime) encrypted under the TGS session key, requesting a ticket for <code>http/web.lab.example</code>.',
     'TGS-REP': 'KDC validates the authenticator, mints a <b>service ticket</b> encrypted under the service\u2019s long-term key, and returns a new session key for client⇄service.',
     'AP-REQ': 'Client sends the service ticket to the application server with a <b>fresh authenticator</b> proving it currently holds the session key. Replay cache + clock skew are checked here.',
-    'AP-REP': 'Service decrypts the authenticator, confirms <b>ctime / cusec</b>, and returns its own encrypted timestamp. <b>Mutual authentication</b> achieved.',
+    'AP-REP': 'Service decrypts the authenticator and returns its encrypted <b>ctime / cusec</b>. The client decrypts AP-REP and compares both fields with what it sent; only then is <b>mutual authentication</b> complete.',
   };
   return map[label] ?? escape(label);
 }

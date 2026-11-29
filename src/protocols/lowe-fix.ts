@@ -39,7 +39,10 @@ async function decryptJson(priv: CryptoKey, data: Uint8Array): Promise<Record<st
  * it is NOT a test of the fix. For that, see runLoweAttackAgainstFix below,
  * which puts Mallory back on the wire.
  */
-export async function runNeedhamSchroederWithLoweFix(keys: KeyPairMap): Promise<{ messages: NSMessage[]; accepted: boolean; rejectedReason: string | null }> {
+export async function runNeedhamSchroederWithLoweFix(
+  keys: KeyPairMap,
+  mutateMessage2?: (reply: Record<string, string>) => Record<string, string>,
+): Promise<{ messages: NSMessage[]; accepted: boolean; rejectedReason: string | null }> {
   const intendedPeer: NSPrincipalName = 'Bob';
   const na = randomNonce();
   const nb = randomNonce();
@@ -47,12 +50,15 @@ export async function runNeedhamSchroederWithLoweFix(keys: KeyPairMap): Promise<
   const m1Obj = { Na: na, A: 'Alice' };
   const m1Cipher = await encryptJson(keys.Bob.publicKey, m1Obj);
 
-  const m2Obj = { Na: na, Nb: nb, B: 'Bob' };
+  const m1Recv = await decryptJson(keys.Bob.privateKey, m1Cipher);
+  const m2Obj = mutateMessage2?.({ Na: m1Recv.Na, Nb: nb, B: 'Bob' }) ?? { Na: m1Recv.Na, Nb: nb, B: 'Bob' };
   const m2Cipher = await encryptJson(keys.Alice.publicKey, m2Obj);
   const m2Recv = await decryptJson(keys.Alice.privateKey, m2Cipher);
 
   let rejectedReason: string | null = null;
-  if (m2Recv.B !== intendedPeer) {
+  if (m2Recv.Na !== na) {
+    rejectedReason = 'nonce mismatch: message 2 did not echo Na';
+  } else if (m2Recv.B !== intendedPeer) {
     rejectedReason = `identity mismatch: message 2 names "${m2Recv.B}", Alice called ${intendedPeer}`;
   }
 
@@ -76,8 +82,9 @@ export async function runNeedhamSchroederWithLoweFix(keys: KeyPairMap): Promise<
   ];
 
   if (!rejectedReason) {
-    const m3Obj = { Nb: nb };
+    const m3Obj = { Nb: m2Recv.Nb };
     const m3Cipher = await encryptJson(keys.Bob.publicKey, m3Obj);
+    const m3Recv = await decryptJson(keys.Bob.privateKey, m3Cipher);
     messages.push({
       from: 'Alice',
       to: 'Bob',
@@ -86,7 +93,8 @@ export async function runNeedhamSchroederWithLoweFix(keys: KeyPairMap): Promise<
       payloadHex: toHex(m3Cipher),
       decoded: m3Obj,
     });
-    return { messages, accepted: true, rejectedReason: null };
+    const accepted = m3Recv.Nb === nb;
+    return { messages, accepted, rejectedReason: accepted ? null : 'nonce mismatch: message 3 did not echo Nb' };
   }
 
   return { messages, accepted: false, rejectedReason };

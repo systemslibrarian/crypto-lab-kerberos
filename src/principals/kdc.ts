@@ -1,4 +1,9 @@
-import { decryptAes256CtsHmacSha196, encryptAes256CtsHmacSha196 } from '../crypto/etype-aes256';
+import {
+  bytesEqual,
+  decryptAes256CtsHmacSha196,
+  encryptAes256CtsHmacSha196,
+  keyedChecksumSha196,
+} from '../crypto/etype-aes256';
 import { stringToKeyAes256 } from '../crypto/pbkdf2-string2key';
 
 export type EncTicket = {
@@ -24,7 +29,7 @@ export type TicketBody = {
  * hands password-derived ciphertext to an unauthenticated requester.
  */
 export type PaEncTimestamp = {
-  padataType: 2;
+  padataType: number;
   cipher: Uint8Array;
 };
 
@@ -51,14 +56,32 @@ export type AsRep = {
 };
 
 type UserAccount = {
-  password: string;
+  key: Uint8Array;
   requirePreauth: boolean;
+};
+
+export type TgsRequestBody = {
+  realm: string;
+  sname: string;
+  nonce: string;
+  till: number;
+};
+
+export type TgsAuthenticator = {
+  crealm: string;
+  cname: string;
+  ctime: number;
+  cusec: number;
+  cksum: string;
 };
 
 export type TgsRep = {
   serviceTicket: EncTicket;
   encPartForClient: Uint8Array;
   endtime: number;
+  realm: string;
+  sname: string;
+  nonce: string;
 };
 
 function toHex(bytes: Uint8Array): string {
@@ -98,6 +121,7 @@ export class KeyDistributionCenter {
   readonly tgsKey: Uint8Array;
   readonly users = new Map<string, UserAccount>();
   readonly services = new Map<string, Uint8Array>();
+  private readonly recentTgs = new Map<string, { fingerprint: string; reply: TgsRep; expiresAtMs: number }>();
 
   constructor(realm: string) {
     this.realm = realm;
@@ -111,7 +135,8 @@ export class KeyDistributionCenter {
    * exhibit the threat panel cracks live.
    */
   async registerUser(name: string, password: string, options: { requirePreauth?: boolean } = {}): Promise<void> {
-    this.users.set(name, { password, requirePreauth: options.requirePreauth ?? true });
+    const key = await stringToKeyAes256(password, `${this.realm}${name}`);
+    this.users.set(name, { key, requirePreauth: options.requirePreauth ?? true });
   }
 
   requiresPreauth(name: string): boolean {
@@ -129,7 +154,7 @@ export class KeyDistributionCenter {
     if (!account) {
       throw new Error('unknown user');
     }
-    return stringToKeyAes256(account.password, `${this.realm}${name}`);
+    return account.key.slice();
   }
 
   /**
@@ -138,6 +163,9 @@ export class KeyDistributionCenter {
    * does hold that key. Throws otherwise — nothing password-derived is emitted.
    */
   private async verifyPreauth(clientKey: Uint8Array, padata: PaEncTimestamp, nowMs: number): Promise<void> {
+    if (padata.padataType !== 2) {
+      throw new Error(`KDC_ERR_PADATA_TYPE_NOSUPP: expected PA-ENC-TIMESTAMP (2), got ${padata.padataType}`);
+    }
     let stamp: { patimestamp: number; pausec: number };
     try {
       const clear = await decryptAes256CtsHmacSha196(clientKey, KU_PA_ENC_TIMESTAMP, padata.cipher);
@@ -221,7 +249,7 @@ export class KeyDistributionCenter {
   async issueTgsRep(
     tgt: EncTicket,
     authenticatorCipher: Uint8Array,
-    serviceName: string,
+    request: TgsRequestBody,
     nowMs: number,
     lifetimeMs: number,
   ): Promise<TgsRep> {
@@ -229,22 +257,54 @@ export class KeyDistributionCenter {
     if (nowMs < tgtBody.starttime || nowMs > tgtBody.endtime) {
       throw new Error('TGT expired or not yet valid');
     }
+    if (tgtBody.realm !== this.realm || tgtBody.sname !== this.tgsPrincipal) {
+      throw new Error('TGT is not for this KDC');
+    }
+    if (request.realm !== this.realm) {
+      throw new Error('requested service realm mismatch');
+    }
 
     const sessionTgs = fromHex(tgtBody.session_key_hex);
     const authClear = await decryptAes256CtsHmacSha196(sessionTgs, 7, authenticatorCipher);
-    const auth = parseJson<{ cname: string; ctime: number; cusec: number }>(authClear);
-    if (auth.cname !== tgtBody.client_principal) {
-      throw new Error('authenticator cname mismatch');
+    const auth = parseJson<TgsAuthenticator>(authClear);
+    if (auth.cname !== tgtBody.client_principal || auth.crealm !== tgtBody.realm) {
+      throw new Error('authenticator client identity mismatch');
+    }
+    if (Math.abs(nowMs - auth.ctime) > PREAUTH_SKEW_MS) {
+      throw new Error(`${KRB_AP_ERR_SKEW}: TGS authenticator outside the ±5 minute window`);
     }
 
-    const serviceKey = this.services.get(serviceName);
+    const requestBytes = jsonBytes(request);
+    const replayKey = `${this.tgsPrincipal}:${auth.crealm}:${auth.cname}:${auth.ctime}:${auth.cusec}`;
+    const fingerprint = `${toHex(tgt.cipher)}:${toHex(authenticatorCipher)}:${toHex(requestBytes)}`;
+    for (const [key, entry] of this.recentTgs) {
+      if (nowMs > entry.expiresAtMs) this.recentTgs.delete(key);
+    }
+    const recent = this.recentTgs.get(replayKey);
+    if (recent) {
+      if (recent.fingerprint !== fingerprint) {
+        throw new Error('KRB_AP_ERR_REPEAT: authenticator replayed with a changed TGS request');
+      }
+      return {
+        ...recent.reply,
+        serviceTicket: { ...recent.reply.serviceTicket, cipher: recent.reply.serviceTicket.cipher.slice() },
+        encPartForClient: recent.reply.encPartForClient.slice(),
+      };
+    }
+
+    const expectedChecksum = await keyedChecksumSha196(sessionTgs, 6, requestBytes);
+    if (!bytesEqual(fromHex(auth.cksum), expectedChecksum)) {
+      throw new Error('KRB_AP_ERR_MODIFIED: TGS request checksum mismatch');
+    }
+
+    const serviceKey = this.services.get(request.sname);
     if (!serviceKey) {
       throw new Error('unknown service');
     }
 
     const ksessionSvc = randomBytes(32);
     const starttime = nowMs;
-    const endtime = nowMs + lifetimeMs;
+    const endtime = Math.min(nowMs + lifetimeMs, request.till, tgtBody.endtime);
 
     const serviceTicketBody: TicketBody = {
       client_principal: tgtBody.client_principal,
@@ -256,7 +316,7 @@ export class KeyDistributionCenter {
       // Inherited from the TGT, not asserted: a service ticket may only claim
       // 'pre-authent' if the AS exchange that produced the TGT verified it.
       flags: tgtBody.flags.filter((f) => f === 'pre-authent'),
-      sname: serviceName,
+      sname: request.sname,
     };
 
     const serviceTicketCipher = await encryptAes256CtsHmacSha196(serviceKey, 2, jsonBytes(serviceTicketBody));
@@ -265,15 +325,22 @@ export class KeyDistributionCenter {
       8,
       jsonBytes({
         ksession_svc_hex: toHex(ksessionSvc),
-        sname: serviceName,
+        nonce: request.nonce,
+        realm: this.realm,
+        sname: request.sname,
         endtime,
       }),
     );
 
-    return {
+    const reply: TgsRep = {
       serviceTicket: { etype: 18, kvno: 1, cipher: serviceTicketCipher.raw },
       encPartForClient: clientPartCipher.raw,
       endtime,
+      realm: this.realm,
+      sname: request.sname,
+      nonce: request.nonce,
     };
+    this.recentTgs.set(replayKey, { fingerprint, reply, expiresAtMs: auth.ctime + PREAUTH_SKEW_MS });
+    return reply;
   }
 }
