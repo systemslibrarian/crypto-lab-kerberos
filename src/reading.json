@@ -1,0 +1,18 @@
+[
+  {
+    "citation": "C. Neuman, T. Yu, S. Hartman, K. Raeburn. The Kerberos Network Authentication Service (V5). RFC 4120, 2005.",
+    "doi": "10.17487/RFC4120",
+    "catalogId": null,
+    "checkedUtc": "2026-12-21",
+    "label": "Kerberos version 5",
+    "note": "The protocol specification for tickets, authenticators and the KDC exchanges shown in the lab."
+  },
+  {
+    "citation": "K. Raeburn. Advanced Encryption Standard (AES) Encryption for Kerberos 5. RFC 3962, 2005.",
+    "doi": "10.17487/RFC3962",
+    "catalogId": null,
+    "checkedUtc": "2026-12-21",
+    "label": "AES profile for Kerberos",
+    "note": "The AES encryption profile used by the lab’s Kerberos implementation."
+  }
+]

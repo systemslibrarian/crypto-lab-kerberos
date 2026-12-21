@@ -130,3 +130,14 @@ npm run check    # type-check + full test suite
 *Part of the [Crypto Lab](https://crypto-lab.systemslibrarian.dev/) suite.*
 
 *"So whether you eat or drink or whatever you do, do it all for the glory of God." — 1 Corinthians 10:31*
+
+## Further reading
+
+<!-- BEGIN GENERATED FURTHER READING -->
+
+- **Kerberos version 5.** C. Neuman, T. Yu, S. Hartman, K. Raeburn. The Kerberos Network Authentication Service (V5). RFC 4120, 2005. [doi:10.17487/RFC4120](https://doi.org/10.17487/RFC4120). The protocol specification for tickets, authenticators and the KDC exchanges shown in the lab.
+- **AES profile for Kerberos.** K. Raeburn. Advanced Encryption Standard (AES) Encryption for Kerberos 5. RFC 3962, 2005. [doi:10.17487/RFC3962](https://doi.org/10.17487/RFC3962). The AES encryption profile used by the lab’s Kerberos implementation.
+
+<!-- END GENERATED FURTHER READING -->
+
+The page and this list share `src/reading.json`. Run `npm run reading:write` in the application directory after editing it; the build runs `npm run reading:check`. [The verification record](docs/doi-verification.json) records bibliographic metadata and editions. Existing cryptographic code and dated research claims are unchanged.

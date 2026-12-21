@@ -1,0 +1,37 @@
+{
+  "checkedUtc": "2026-12-21T12:18:27.288807+00:00",
+  "scope": "Bibliographic DOI, author and edition checks for defining constructions and secure-implementation standards. No changes to cryptographic algorithms, attack exercises, hardness estimates or existing research claims; rollout acceptance states unchanged.",
+  "records": [
+    {
+      "doi": "10.17487/RFC4120",
+      "crossrefDoi": "10.17487/rfc4120",
+      "title": "The Kerberos Network Authentication Service (V5)",
+      "authors": [
+        "C. Neuman",
+        "T. Yu",
+        "S. Hartman",
+        "K. Raeburn"
+      ],
+      "year": 2005,
+      "publisher": "RFC Editor",
+      "officialSource": "https://www.rfc-editor.org/info/rfc4120",
+      "crossrefSource": "https://api.crossref.org/works/10.17487/RFC4120",
+      "catalogId": null,
+      "catalogStatus": "Unresolved after bounded exact-DOI and title searches; no catalog identity assigned."
+    },
+    {
+      "doi": "10.17487/RFC3962",
+      "crossrefDoi": "10.17487/rfc3962",
+      "title": "Advanced Encryption Standard (AES) Encryption for Kerberos 5",
+      "authors": [
+        "K. Raeburn"
+      ],
+      "year": 2005,
+      "publisher": "RFC Editor",
+      "officialSource": "https://www.rfc-editor.org/info/rfc3962",
+      "crossrefSource": "https://api.crossref.org/works/10.17487/RFC3962",
+      "catalogId": null,
+      "catalogStatus": "Unresolved after bounded exact-DOI and title searches; no catalog identity assigned."
+    }
+  ]
+}
