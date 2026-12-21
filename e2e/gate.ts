@@ -383,4 +383,17 @@ export async function driveAllStates(page: Page, theme: string): Promise<void> {
       await scan(page, `${theme} / scenario: ${value} / run`);
     }
   }
+
+  // The Challenge, with every section open: one finished run and one stopped by an error.
+  for (const summary of await page.locator('#challenge summary:visible').all()) await summary.click();
+  await page.locator('#student-load-worked').click();
+  await page.locator('#student-run').click();
+  await expect(page.locator('#student-state')).toHaveAttribute('data-state', 'complete', { timeout: 120_000 });
+  await expect(page.locator('#student-wins')).toHaveText('10');
+  await scan(page, `${theme} / Challenge result`);
+
+  await page.locator('#student-code').fill('def recover(oracle) -> str:\n    raise RuntimeError("stopped on purpose")\n');
+  await page.locator('#student-run').click();
+  await expect(page.locator('#student-state')).toHaveAttribute('data-state', 'error', { timeout: 120_000 });
+  await scan(page, `${theme} / Challenge error`);
 }

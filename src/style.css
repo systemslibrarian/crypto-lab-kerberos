@@ -1422,6 +1422,54 @@ html[data-theme="light"] pre, html[data-theme="light"] .swim-payload pre { backg
 html[data-theme="light"] .explainer { background: linear-gradient(180deg, color-mix(in srgb, var(--accent, var(--teal)) 10%, white), white); }
 
 
+/* ---- Student Challenge (the shared panel brings its own stylesheet) ---- */
+.challenge-callout, #challenge { --accent: var(--teal); }
+#app > .challenge-callout { margin: 0; background-color: #0b2723; }
+.challenge-callout a { font-weight: 700; }
+#challenge {
+  /* The shared panel reads these names. They point at this lab's own colours. */
+  --student-accent: var(--teal);
+  --student-accent-hover: var(--teal);
+  --student-accent-ink: var(--bg-0);
+  --student-bg: var(--bg-0);
+  --student-bg-raised: #0c171f;
+  --student-surface: #0a1218;
+  --student-surface-2: #101f29;
+  --student-surface-3: #122430;
+  --student-border: var(--border-strong);
+  --student-border-strong: var(--border-control);
+  --student-text: var(--text-hi);
+  --student-text-dim: var(--text);
+  --student-text-muted: var(--text-dim);
+  --student-neutral: var(--text);
+  --student-neutral-bg: #101f29;
+  --student-ok: var(--teal);
+  --student-ok-bg: #0b2723;
+  --student-ok-ink: var(--text-hi);
+  --student-warning: var(--amber);
+  --student-warning-bg: #2b2010;
+  --student-alarm: var(--rose);
+  --student-alarm-bg: #2f151c;
+  --student-alarm-ink: var(--text-hi);
+  --student-display: var(--serif);
+  position: relative;
+  z-index: 1;
+  width: min(1280px, calc(100% - 40px));
+  margin: 0 auto 1.5rem;
+  padding: 24px 26px;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  scroll-margin-top: 5rem;
+}
+#challenge .challenge-goal { margin-block: .5rem; }
+/* This page removes all margins and styles every label, code and pre element. The panel needs plain ones. */
+:where(#challenge) :where(p, pre, ol, ul) { margin-block: 1em; }
+#challenge .field label { letter-spacing: normal; text-transform: none; }
+#challenge code { padding: 0; border: 0; background: none; }
+#challenge pre { word-break: normal; }
+@media (max-width: 880px) {
+  #challenge { width: min(100% - 24px, 1280px); padding: 20px 18px; }
+}
 
 #further-reading, #further-reading * { box-sizing: border-box; }
 #further-reading {

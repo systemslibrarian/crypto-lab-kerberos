@@ -244,6 +244,7 @@ export async function renderApp(root: HTMLElement): Promise<void> {
       <p class="cl-hero-why-text">Many enterprise domain logins and single sign-on deployments trust a third party you never see. A subtle protocol flaw lets one attacker impersonate someone else \u2014 Lowe\u2019s fix closes one such flaw in the public-key protocol, and Kerberos\u2019 timestamps (with the clock-skew check and replay cache they require) answer a different one: the replay of a compromised key that Denning &amp; Sacco pointed out in 1981.</p>
     </aside>
   </header>
+  <aside class="challenge-callout" aria-label="Student challenge"><a href="#challenge">🎯 Challenge — write your own attack in Python and measure it →</a></aside>
 
   <div class="layout">
     <div id="timeline-mount"></div>

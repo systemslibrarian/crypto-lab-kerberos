@@ -1,0 +1,465 @@
+{
+  "source": "Published values: RFC 3962 Appendix B, RFC 3961 Appendix A.1, and MIT krb5 src/lib/crypto/crypto_tests/t_decrypt.c at tag krb5-1.22-final. The realm, accounts, passwords and times under \"game\" are invented.",
+  "computed_with": "MIT Kerberos crypto library 1.20.1 (libk5crypto: krb5_c_string_to_key_with_params, krb5_c_encrypt, krb5_c_decrypt). Every key, plaintext and verdict was computed a second time with the OpenSSL 3.0.13 command line (kdf PBKDF2, kdf KRB5KDF, enc -aes-256, dgst -mac HMAC), with the same result. Neither the lab nor this kit produced these values. The same OpenSSL commands reproduce the published keys and ciphertexts below.",
+  "string_to_key": [
+    {
+      "iterations": 5,
+      "password": "password",
+      "salt": "\u00124VxxV4\u0012",
+      "key": "97a4e786be20d81a382d5ebc96d5909cabcdadc87ca48f574504159f16c36e31"
+    },
+    {
+      "iterations": 1200,
+      "password": "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+      "salt": "pass phrase equals block size",
+      "key": "89adee3608db8bc71f1bfbfe459486b05618b70cbae22092534e56c553ba4b34"
+    },
+    {
+      "iterations": 1200,
+      "password": "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+      "salt": "pass phrase exceeds block size",
+      "key": "d78c5c9cb872a8c9dad4697f0bb5b2d21496c82beb2caeda2112fceea057401b"
+    },
+    {
+      "iterations": 50,
+      "password": "\ud834\udd1e",
+      "salt": "EXAMPLE.COMpianist",
+      "key": "4b6d9839f84406df1f09cc166db4b83c571848b784a3d6bdc346589a3e393f9e"
+    }
+  ],
+  "n_fold": [
+    {
+      "input": "012345",
+      "bits": 64,
+      "output": "be072631276b1955"
+    },
+    {
+      "input": "password",
+      "bits": 56,
+      "output": "78a07b6caf85fa"
+    },
+    {
+      "input": "Rough Consensus, and Running Code",
+      "bits": 64,
+      "output": "bb6ed30870b7f0e0"
+    },
+    {
+      "input": "MASSACHVSETTS INSTITVTE OF TECHNOLOGY",
+      "bits": 192,
+      "output": "db3b0d8f0b061e603282b308a50841229ad798fab9540c1b"
+    },
+    {
+      "input": "Q",
+      "bits": 168,
+      "output": "518a54a215a8452a518a54a215a8452a518a54a215"
+    },
+    {
+      "input": "kerberos",
+      "bits": 128,
+      "output": "6b65726265726f737b9b5b2b93132b93"
+    }
+  ],
+  "aes256_block": {
+    "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "plaintext": "00112233445566778899aabbccddeeff",
+    "ciphertext": "8ea2b7ca516745bfeafc49904b496089"
+  },
+  "decrypt": [
+    {
+      "key_usage": 1,
+      "key": "b9477e1ff0329c0050e20ce6c72d2dff27e8fe541ab0954429a9cb5b4f7b1e2a",
+      "ciphertext": "406150b97aeb76d43b36b62cc1ecdfbe6f40e95755e0beb5c27825f3a4",
+      "plaintext": "1"
+    },
+    {
+      "key_usage": 2,
+      "key": "b1ae4cd8462aff1677053cc9279aac30b796fb81ce21474dd3ddbcfea4ec76d7",
+      "ciphertext": "09957aa25fcaf88f7b39e4406e633012d5fea21853f6478da7065caef41fd454a40824eec5",
+      "plaintext": "9 bytesss"
+    },
+    {
+      "key_usage": 3,
+      "key": "e5a72be9b7926c1225bafef9c1872e7ba4cdb2b17893d84abd90acdd8764d966",
+      "ciphertext": "d8f1aafeec84587cc3e700a774e56651a6d693e174ec4473b5e6d96f80297a653fb818ad893e719f96",
+      "plaintext": "13 bytes byte"
+    },
+    {
+      "key_usage": 4,
+      "key": "f1c795e9248a09338d82c3f8d5b567040b0110736845041347235b1404231398",
+      "ciphertext": "d1137a4d634cfece924dbc3bf6790648bd5cff7de0e7b99460211d0daef3d79a295c688858f3b34b9cbd6eebae81daf6b734d4d498b6714f1c1d",
+      "plaintext": "30 bytes bytes bytes bytes byt"
+    }
+  ],
+  "game": {
+    "realm": "LAB-1A2B3C.EXAMPLE",
+    "accounts": [
+      "user-10a4f2",
+      "user-5c77e0",
+      "user-93bd18",
+      "user-e6012f"
+    ],
+    "passwords": [
+      "tiger7",
+      "Summer2024!",
+      "river22",
+      "pencil55"
+    ],
+    "target": 2,
+    "salt": "LAB-1A2B3C.EXAMPLEuser-93bd18",
+    "key": "6dfba7d6b62bec2afd45baa62559c8bba06591bb02d331ead4dd4193408cb92a",
+    "kdc_key": "e9cd48cbc299e8294fc44dfa0a5bbcc815901d5254af6c3d9223953315ebbac5",
+    "enc_part": "d891b0b1c7aa1afc67c6837aa4dc493aabbf9c8ea773bf13f35d9d1baf26436ec8ad7f7fedb30590eb61e6d4f1e1d84ec509256065a8d6a276df05c488e7ede29fdb465820cd260740925c79a130c168c0105ef90493428c6dbf059a0bcb64afecfffa1815d2e5cbae9ca9e29151d4427c57b108590bc4eea233f7330dca9a763cd750a7cebc2bc08f03cef130927df3af70ff7d99f1d193cdd3be9f9d14d6ea08ee86be0a6a12fd84b3fa9910ddae22238492c5d5dd28f74b2452bf00b48df6b5c9f3e3a42e3f4d2ef0f1e5f20882deeacbbafde0239476c31268c4bae624f5900c8a6043367aaf199906cadb34d7289d373df349a7ce",
+    "enc_part_plaintext": "{\"ksession_tgs_hex\":\"8c48f911f9a036efa7cc4c5f44a559db36365e5e76392bec67aa11c6f2b9408d\",\"nonce\":\"02b2b25121cfac289a50f8093bed5fc4\",\"endtime\":1767254400000,\"realm\":\"LAB-1A2B3C.EXAMPLE\",\"sname\":\"krbtgt/LAB-1A2B3C.EXAMPLE\"}",
+    "ticket": "e655a32c6182895521538fc800322fec0bfa30078d6729d0d31291a7beffe1dcf22ab03cca6e6986818eb3a46dc59192e04f13d64f7908f343b7626f75c085fab0338e887af5513a77eba496b4300a95603d78a590fa030ed33a4c7b3f5c285f83cfa5c7b2042cddd03df570040b705e08b507e512d294622fd22ffb9ae10c64f286823e1243c88abdc87d7d11869b52b37729e29fafcdfe8640049474c5f1344b62d0bc2de367d1ebb24b0488beb398376df68890a82a24c1402f586178bc6a812513b0e80e551e00e97070a4fae818529a10eb2a0a8025504af76aa3452c6a01ee63a75ee0e649118bfba12073b453f03ac2245b89937e467511bc5d7142b29ab9a9d5f56632b50b34945aa27b38b306187b27428a93cacf9586e4aafc5c8d66ff81dc52cc6d3976b4850431d2c582abf990",
+    "ticket_plaintext": "{\"client_principal\":\"user-93bd18\",\"realm\":\"LAB-1A2B3C.EXAMPLE\",\"session_key_hex\":\"8c48f911f9a036efa7cc4c5f44a559db36365e5e76392bec67aa11c6f2b9408d\",\"starttime\":1767225600000,\"endtime\":1767254400000,\"authtime\":1767225600000,\"flags\":[\"initial\"],\"sname\":\"krbtgt/LAB-1A2B3C.EXAMPLE\"}",
+    "enc_timestamp": "657af7e928982c678d84031dbbb47ab94d679bfebe77bea6e4293e68cdccb8c83dcbdec964aa10463e3838db283b0e3dc84520f99955704525fe7328a68142c231b97fb136e5eb2f52",
+    "enc_timestamp_plaintext": "{\"patimestamp\":1767225600000,\"pausec\":123456}"
+  },
+  "verdicts": [
+    {
+      "case": "the right password",
+      "password": "river22",
+      "account": "user-93bd18",
+      "message": "enc_part",
+      "key_usage": 3,
+      "decrypts": true
+    },
+    {
+      "case": "the right password on the recorded time",
+      "password": "river22",
+      "account": "user-93bd18",
+      "message": "enc_timestamp",
+      "key_usage": 1,
+      "decrypts": true
+    },
+    {
+      "case": "another word from the list",
+      "password": "tiger7",
+      "account": "user-93bd18",
+      "message": "enc_part",
+      "key_usage": 3,
+      "decrypts": false
+    },
+    {
+      "case": "another word on the recorded time",
+      "password": "tiger7",
+      "account": "user-93bd18",
+      "message": "enc_timestamp",
+      "key_usage": 1,
+      "decrypts": false
+    },
+    {
+      "case": "the right word with a capital letter",
+      "password": "River22",
+      "account": "user-93bd18",
+      "message": "enc_part",
+      "key_usage": 3,
+      "decrypts": false
+    },
+    {
+      "case": "the right word with a space after it",
+      "password": "river22 ",
+      "account": "user-93bd18",
+      "message": "enc_part",
+      "key_usage": 3,
+      "decrypts": false
+    },
+    {
+      "case": "the right password with another account in the salt",
+      "password": "river22",
+      "account": "user-10a4f2",
+      "message": "enc_part",
+      "key_usage": 3,
+      "decrypts": false
+    },
+    {
+      "case": "the wrong key usage for a login reply",
+      "password": "river22",
+      "account": "user-93bd18",
+      "message": "enc_part",
+      "key_usage": 1,
+      "decrypts": false
+    },
+    {
+      "case": "the wrong key usage for the recorded time",
+      "password": "river22",
+      "account": "user-93bd18",
+      "message": "enc_timestamp",
+      "key_usage": 3,
+      "decrypts": false
+    },
+    {
+      "case": "the right password on the ticket",
+      "password": "river22",
+      "account": "user-93bd18",
+      "message": "ticket",
+      "key_usage": 2,
+      "decrypts": false
+    },
+    {
+      "case": "the control: the ticket with the reply's key usage",
+      "password": "river22",
+      "account": "user-93bd18",
+      "message": "ticket",
+      "key_usage": 3,
+      "decrypts": false
+    }
+  ],
+  "rules": {
+    "source": "Written by hand from the rules of the game. The page and this kit must both decide every row like this. A title of null, or answered false, means that the game ends as an error.",
+    "answers": [
+      {
+        "case": "the right password",
+        "answer": "river22",
+        "title": "Password recovered"
+      },
+      {
+        "case": "another word of the list",
+        "answer": "tiger7",
+        "title": "Wrong password"
+      },
+      {
+        "case": "capital letters",
+        "answer": "RIVER22",
+        "title": "This text is not on the word list"
+      },
+      {
+        "case": "a space before it",
+        "answer": " river22",
+        "title": "This text is not on the word list"
+      },
+      {
+        "case": "a line break after it",
+        "answer": "river22\n",
+        "title": "This text is not on the word list"
+      },
+      {
+        "case": "a zero byte after it: HMAC fills up a short key with zero bytes, so this gives the same key",
+        "answer": "river22\u0000",
+        "title": "Password recovered"
+      },
+      {
+        "case": "64 characters",
+        "answer": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "title": "This text is not on the word list"
+      },
+      {
+        "case": "65 characters",
+        "answer": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "title": null
+      },
+      {
+        "case": "32 emoji, which count as 64",
+        "answer": "\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11",
+        "title": "This text is not on the word list"
+      },
+      {
+        "case": "33 emoji, which count as 66",
+        "answer": "\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11",
+        "title": null
+      },
+      {
+        "case": "half of an emoji",
+        "answer": "\ud83d",
+        "title": "This text is not on the word list"
+      },
+      {
+        "case": "empty text",
+        "answer": "",
+        "title": null
+      },
+      {
+        "case": "nothing",
+        "answer": null,
+        "title": null
+      },
+      {
+        "case": "a number",
+        "answer": 7,
+        "title": null
+      },
+      {
+        "case": "true",
+        "answer": true,
+        "title": null
+      },
+      {
+        "case": "a list with the password",
+        "answer": [
+          "river22"
+        ],
+        "title": null
+      },
+      {
+        "case": "a dictionary with the password",
+        "answer": {
+          "password": "river22"
+        },
+        "title": null
+      }
+    ],
+    "calls": [
+      {
+        "method": "info",
+        "arguments": [],
+        "answered": true
+      },
+      {
+        "method": "info",
+        "arguments": [
+          null
+        ],
+        "answered": true
+      },
+      {
+        "method": "info",
+        "arguments": [
+          []
+        ],
+        "answered": true
+      },
+      {
+        "method": "info",
+        "arguments": [
+          [
+            null
+          ]
+        ],
+        "answered": false
+      },
+      {
+        "method": "info",
+        "arguments": [
+          1
+        ],
+        "answered": false
+      },
+      {
+        "method": "as_req",
+        "arguments": [
+          "user-93bd18"
+        ],
+        "answered": true
+      },
+      {
+        "method": "as_req",
+        "arguments": [
+          [
+            "user-93bd18"
+          ]
+        ],
+        "answered": false
+      },
+      {
+        "method": "as_req",
+        "arguments": [
+          "user-93bd18",
+          "user-93bd18"
+        ],
+        "answered": false
+      },
+      {
+        "method": "as_req",
+        "arguments": [],
+        "answered": false
+      },
+      {
+        "method": "as_req",
+        "arguments": [
+          "user-93bd18 "
+        ],
+        "answered": false
+      },
+      {
+        "method": "string_to_key",
+        "arguments": [
+          [
+            "river22"
+          ],
+          "LAB-1A2B3C.EXAMPLEuser-93bd18"
+        ],
+        "answered": true
+      },
+      {
+        "method": "string_to_key",
+        "arguments": [
+          [
+            [
+              "river22"
+            ],
+            "LAB-1A2B3C.EXAMPLEuser-93bd18"
+          ]
+        ],
+        "answered": true
+      },
+      {
+        "method": "string_to_key",
+        "arguments": [
+          [
+            "river22"
+          ]
+        ],
+        "answered": false
+      },
+      {
+        "method": "string_to_key",
+        "arguments": [
+          [
+            "river22"
+          ],
+          "LAB-1A2B3C.EXAMPLEuser-93bd18",
+          1
+        ],
+        "answered": false
+      },
+      {
+        "method": "string_to_key",
+        "arguments": [
+          "river22",
+          "LAB-1A2B3C.EXAMPLEuser-93bd18"
+        ],
+        "answered": false
+      },
+      {
+        "method": "string_to_key",
+        "arguments": [
+          [
+            "\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11"
+          ],
+          "\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11"
+        ],
+        "answered": true
+      },
+      {
+        "method": "string_to_key",
+        "arguments": [
+          [
+            "\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11"
+          ],
+          "LAB-1A2B3C.EXAMPLEuser-93bd18"
+        ],
+        "answered": false
+      },
+      {
+        "method": "string_to_key",
+        "arguments": [
+          [
+            "river22"
+          ],
+          "\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11"
+        ],
+        "answered": false
+      },
+      {
+        "method": "string_to_key",
+        "arguments": [
+          [
+            "\ud83d"
+          ],
+          "LAB-1A2B3C.EXAMPLEuser-93bd18"
+        ],
+        "answered": true
+      }
+    ]
+  }
+}
