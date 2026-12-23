@@ -146,14 +146,6 @@ OpenSSL command line, not with this lab's code.
 A table of unusual calls and answers, written by hand from the rules, makes sure that the page and the
 kit decide them alike.
 
-## Related Demos
-
-- [crypto-lab-pki-chain](https://systemslibrarian.github.io/crypto-lab-pki-chain/) — X.509 certificate trust, the other pillar of enterprise authentication.
-- [crypto-lab-webauthn](https://systemslibrarian.github.io/crypto-lab-webauthn/) — FIDO2 passkeys, the token-based path Kerberos does not cover.
-- [crypto-lab-ssh-handshake](https://systemslibrarian.github.io/crypto-lab-ssh-handshake/) — host authentication and key exchange over SSH.
-- [crypto-lab-opaque-gate](https://systemslibrarian.github.io/crypto-lab-opaque-gate/) — password-authenticated key exchange without a trusted KDC.
-- [crypto-lab-web-of-trust](https://systemslibrarian.github.io/crypto-lab-web-of-trust/) — decentralized trust as a contrast to Kerberos's central authority.
-
 ## Why You Can Trust the Crypto
 
 The cryptography is not a simulation, and it is not merely self-consistent — its
@@ -207,9 +199,28 @@ npm run check    # type-check + full test suite
 
 <!-- BEGIN GENERATED FURTHER READING -->
 
+The research papers and specifications behind this lab: where each construction comes from, the attacks and analyses that test it, and the standards it follows. Each note says what that source adds to this lab.
+
+- **Original Needham-Schroeder protocols.** Roger M. Needham, Michael D. Schroeder. Using Encryption for Authentication in Large Networks of Computers. Communications of the ACM 21(12), pp. 993-999, 1978. [doi:10.1145/359657.359659](https://doi.org/10.1145/359657.359659). Presents example protocols for setting up authenticated connections, with conventional (shared-key) encryption and an authentication server or with public-key encryption: the public-key protocol is the 1978 era that Lowe’s attack breaks, and the shared-key protocol is the one that RFC 4120 says Kerberos is based on in part.
+- **Lowe’s attack and fix.** Gavin Lowe. Breaking and Fixing the Needham-Schroeder Public-Key Protocol Using FDR. Tools and Algorithms for the Construction and Analysis of Systems (TACAS 1996), Lecture Notes in Computer Science, pp. 147-166, 1996. [doi:10.1007/3-540-61042-1_43](https://doi.org/10.1007/3-540-61042-1_43). Uses the FDR model checker on a CSP model of the public-key Needham-Schroeder protocol to find an attack in which an intruder impersonates an honest party, and to check a fixed version: the relay of the Lowe attack era and the patch that the Lowe fix era runs against the same relay.
+- **Timestamps against replayed keys.** Dorothy E. Denning, Giovanni Maria Sacco. Timestamps in Key Distribution Protocols. Communications of the ACM 24(8), pp. 533-536, 1981. [doi:10.1145/358722.358740](https://doi.org/10.1145/358722.358740). Considers communication keys that may be compromised and shows that key distribution protocols with timestamps prevent their replay: the modification of the shared-key protocol that RFC 4120 names beside Needham and Schroeder, and the reason the lab’s TGS and AP exchanges check timestamps against a clock-skew window.
+- **Kerberos overview.** Clifford Neuman, Theodore Ts’o. Kerberos: An Authentication Service for Computer Networks. IEEE Communications Magazine 32(9), pp. 33-38, 1994. [doi:10.1109/35.312841](https://doi.org/10.1109/35.312841). Introduces Kerberos as cryptographic authentication for real-time network services such as remote login and file access, built so that an attacker listening to the network gains nothing that lets it claim another’s identity; a readable account of the service that the Kerberos v5 era models, before the detail of RFC 4120.
 - **Kerberos version 5.** C. Neuman, T. Yu, S. Hartman, K. Raeburn. The Kerberos Network Authentication Service (V5). RFC 4120, 2005. [doi:10.17487/RFC4120](https://doi.org/10.17487/RFC4120). The protocol specification for tickets, authenticators and the KDC exchanges shown in the lab.
 - **AES profile for Kerberos.** K. Raeburn. Advanced Encryption Standard (AES) Encryption for Kerberos 5. RFC 3962, 2005. [doi:10.17487/RFC3962](https://doi.org/10.17487/RFC3962). The AES encryption profile used by the lab’s Kerberos implementation.
+- **Limitations of Kerberos.** Steven M. Bellovin, Michael Merritt. Limitations of the Kerberos Authentication System. ACM SIGCOMM Computer Communication Review 20(5), pp. 119-132, 1990. [doi:10.1145/381906.381946](https://doi.org/10.1145/381906.381946). Discusses weaknesses of the Kerberos protocol design, among them the replay of authenticators, the reliance on synchronized clocks and password-guessing attacks, and proposes solutions to some of them: the problems behind the replay and clock-skew cards, and the password guessing of AS-REP roasting and the Challenge.
 
 <!-- END GENERATED FURTHER READING -->
 
-The page and this list share `src/reading.json`. Run `npm run reading:write` in the application directory after editing it; the build runs `npm run reading:check`. [The verification record](docs/doi-verification.json) records bibliographic metadata and editions. Existing cryptographic code and dated research claims are unchanged.
+## Related demos
+
+<!-- BEGIN GENERATED RELATED DEMOS -->
+
+- [PKI Chain](https://systemslibrarian.github.io/crypto-lab-pki-chain/)
+- [WebAuthn](https://systemslibrarian.github.io/crypto-lab-webauthn/)
+- [SSH Handshake](https://systemslibrarian.github.io/crypto-lab-ssh-handshake/)
+- [OPAQUE Gate](https://systemslibrarian.github.io/crypto-lab-opaque-gate/)
+- [Web of Trust](https://systemslibrarian.github.io/crypto-lab-web-of-trust/)
+
+<!-- END GENERATED RELATED DEMOS -->
+
+The page and these two lists share `src/reading.json` and `src/related.json`. Run `npm run reading:write` after editing either; the build runs `npm run reading:check`. [The verification record](docs/doi-verification.json) records bibliographic metadata and editions. Existing cryptographic code and dated research claims are unchanged.

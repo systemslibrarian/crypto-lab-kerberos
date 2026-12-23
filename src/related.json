@@ -1,0 +1,7 @@
+[
+  { "id": "pki-chain", "title": "PKI Chain" },
+  { "id": "webauthn", "title": "WebAuthn" },
+  { "id": "ssh-handshake", "title": "SSH Handshake" },
+  { "id": "opaque-gate", "title": "OPAQUE Gate" },
+  { "id": "web-of-trust", "title": "Web of Trust" }
+]

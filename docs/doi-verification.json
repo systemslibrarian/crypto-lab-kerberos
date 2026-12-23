@@ -32,6 +32,100 @@
       "crossrefSource": "https://api.crossref.org/works/10.17487/RFC3962",
       "catalogId": null,
       "catalogStatus": "Unresolved after bounded exact-DOI and title searches; no catalog identity assigned."
+    },
+    {
+      "doi": "10.1145/359657.359659",
+      "title": "Using encryption for authentication in large networks of computers",
+      "authors": [
+        "Roger M. Needham",
+        "Michael D. Schroeder"
+      ],
+      "year": 1978,
+      "venue": "Communications of the ACM",
+      "volume": "21",
+      "issue": "12",
+      "pages": "993-999",
+      "publisher": "Association for Computing Machinery",
+      "citation": "Roger M. Needham, Michael D. Schroeder. Using Encryption for Authentication in Large Networks of Computers. Communications of the ACM 21(12), pp. 993-999, 1978.",
+      "metadataSource": "https://api.openalex.org/works/doi:10.1145/359657.359659",
+      "catalogId": "CL18627",
+      "checkedUtc": "2026-12-23",
+      "catalogStatus": "Master Catalog row CL18627 has the same DOI, title, year (1978) and first author."
+    },
+    {
+      "doi": "10.1007/3-540-61042-1_43",
+      "title": "Breaking and fixing the Needham-Schroeder Public-Key Protocol using FDR",
+      "authors": [
+        "Gavin Lowe"
+      ],
+      "year": 1996,
+      "venue": "Tools and Algorithms for the Construction and Analysis of Systems (TACAS), Lecture Notes in Computer Science",
+      "pages": "147-166",
+      "publisher": "Springer Science+Business Media",
+      "citation": "Gavin Lowe. Breaking and Fixing the Needham-Schroeder Public-Key Protocol Using FDR. Tools and Algorithms for the Construction and Analysis of Systems (TACAS 1996), Lecture Notes in Computer Science, pp. 147-166, 1996.",
+      "metadataSource": "https://api.openalex.org/works/doi:10.1007/3-540-61042-1_43",
+      "catalogId": "CL18611",
+      "checkedUtc": "2026-12-23",
+      "catalogStatus": "Master Catalog row CL18611 has the same DOI, title, year (1996) and first author.",
+      "abstractSource": "OpenAlex holds no abstract for this DOI. The note was checked against the title and against OpenAlex full-text search of this DOI, which matches intruder, impersonate, FDR, nonce and identity."
+    },
+    {
+      "doi": "10.1145/358722.358740",
+      "title": "Timestamps in key distribution protocols",
+      "authors": [
+        "Dorothy E. Denning",
+        "Giovanni Maria Sacco"
+      ],
+      "year": 1981,
+      "venue": "Communications of the ACM",
+      "volume": "24",
+      "issue": "8",
+      "pages": "533-536",
+      "publisher": "Association for Computing Machinery",
+      "citation": "Dorothy E. Denning, Giovanni Maria Sacco. Timestamps in Key Distribution Protocols. Communications of the ACM 24(8), pp. 533-536, 1981.",
+      "metadataSource": "https://api.openalex.org/works/doi:10.1145/358722.358740",
+      "catalogId": null,
+      "checkedUtc": "2026-12-23",
+      "catalogStatus": "Not in the Master Catalog: no row has this DOI or title. RFC 4120 section 1 cites it as [DS81]."
+    },
+    {
+      "doi": "10.1109/35.312841",
+      "title": "Kerberos: an authentication service for computer networks",
+      "authors": [
+        "Clifford Neuman",
+        "Ted Ts'o"
+      ],
+      "year": 1994,
+      "venue": "IEEE Communications Magazine",
+      "volume": "32",
+      "issue": "9",
+      "pages": "33-38",
+      "publisher": "Institute of Electrical and Electronics Engineers",
+      "citation": "Clifford Neuman, Theodore Ts’o. Kerberos: An Authentication Service for Computer Networks. IEEE Communications Magazine 32(9), pp. 33-38, 1994.",
+      "metadataSource": "https://api.openalex.org/works/doi:10.1109/35.312841",
+      "catalogId": "CL19764",
+      "checkedUtc": "2026-12-23",
+      "catalogStatus": "Master Catalog row CL19764 has the same title but no DOI and no year, and its author field is malformed: it begins with the first words of this paper’s abstract (\"When using authentication based on cryptography\") and then names Theodore Ts‘o. OpenAlex gives the DOI, the year 1994 and the authors Clifford Neuman and Ted Ts'o."
+    },
+    {
+      "doi": "10.1145/381906.381946",
+      "title": "Limitations of the Kerberos authentication system",
+      "authors": [
+        "Steve Bellovin",
+        "Michael Merritt"
+      ],
+      "year": 1990,
+      "venue": "ACM SIGCOMM Computer Communication Review",
+      "volume": "20",
+      "issue": "5",
+      "pages": "119-132",
+      "publisher": "Association for Computing Machinery",
+      "citation": "Steven M. Bellovin, Michael Merritt. Limitations of the Kerberos Authentication System. ACM SIGCOMM Computer Communication Review 20(5), pp. 119-132, 1990.",
+      "metadataSource": "https://api.openalex.org/works/doi:10.1145/381906.381946",
+      "catalogId": "CL36190",
+      "checkedUtc": "2026-12-23",
+      "catalogStatus": "Master Catalog row CL36190 has the same title, year (1990) and first author (Steven M. Bellovin) but no DOI; OpenAlex gives this DOI for that title, year and authors.",
+      "abstractSource": "The note was checked against the OpenAlex abstract and against OpenAlex full-text search of this DOI, which matches password guessing, replay, authenticator, clock and time service."
     }
   ]
 }

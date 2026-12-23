@@ -7,7 +7,7 @@ for (const width of [1280, 390, 320]) {
     const reading = page.locator('#further-reading');
     await expect(reading).toBeVisible();
     expect(await reading.evaluate((el) => el.closest('main, details, [hidden]'))).toBeNull();
-    await expect(reading.locator('a[href^="https://doi.org/"]')).toHaveCount(2);
+    await expect(reading.locator('a[href^="https://doi.org/"]')).toHaveCount(7);
     for (const selector of ['#scenario', '#run', '.swim']) {
       const control = page.locator(selector).first();
       await expect(control).toBeVisible();
