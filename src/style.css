@@ -243,7 +243,9 @@ html[data-theme="light"] .cl-header { background-color: #0e1f1e; }
 }
 
 /* ── Layout ──────────────────────────────────────────────── */
-.wrap {
+/* One content column holds <main> (the exhibits and the Challenge), Further
+   reading, Related demos and the footer, so all of them share its edges. */
+.page-column {
   position: relative;
   z-index: 1;
   width: min(1280px, calc(100% - 40px));
@@ -251,11 +253,7 @@ html[data-theme="light"] .cl-header { background-color: #0e1f1e; }
 }
 
 #app {
-  position: relative;
-  z-index: 1;
-  width: min(1280px, calc(100% - 40px));
-  margin: 0 auto;
-  padding: 18px 0 56px;
+  padding: 18px 0 22px;
   display: grid;
   gap: 22px;
 }
@@ -272,6 +270,60 @@ html[data-theme="light"] .cl-header { background-color: #0e1f1e; }
 .cl-hero-why-label{display:block;color:var(--teal);font-size:.68rem;font-weight:700;letter-spacing:.14em;}
 .cl-hero-why-text{margin:.35rem 0 0;color:var(--text);font-size:.95rem;line-height:1.5;}
 @media (max-width:640px){.cl-hero{flex-direction:column;}.cl-hero-main{flex-basis:auto;min-width:0;}.cl-hero-why{flex-basis:auto;width:100%;}}
+
+/* ── Exhibit strip: a numbered link to every exhibit, Challenge last ──────
+   --strip-line is the cell boundary: the control-border colour, 3:1 against the
+   page and against a cell, hovered or not. Each cell draws its own top and left
+   line; the list draws the right and bottom edge, so every cell keeps an edge.
+   #app's grid gap spaces it from the callout and the exhibits. */
+.exhibit-strip { --strip-line: var(--border-control); margin: 0; }
+.exhibit-strip > ol {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-right: 1px solid var(--strip-line);
+  border-bottom: 1px solid var(--strip-line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.exhibit-strip > ol > li { display: flex; }
+.exhibit-strip-item {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: flex-start;
+  min-height: 3.25rem;
+  margin: 0;
+  padding: .65rem .7rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  box-shadow: inset 1px 1px 0 var(--strip-line);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: .8rem;
+  line-height: 1.25;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.exhibit-strip-num { display: block; margin-bottom: .2rem; color: var(--text-dim); font-size: .68rem; letter-spacing: .08em; }
+.exhibit-strip-item:hover { background: color-mix(in srgb, var(--teal) 8%, var(--panel)); }
+.exhibit-strip-item:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+.exhibit-strip-item[aria-current="true"] { border-bottom-color: var(--teal); }
+@media (max-width: 760px) {
+  .exhibit-strip > ol { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* An odd last cell takes the whole row. */
+  .exhibit-strip > ol > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+/* A strip link lands its exhibit just under the sticky top bar. */
+#selfcheck-panel, #scenario-controls, #flow, #etype-wrap, #attacks-wrap, #scope-panel, #challenge { scroll-margin-top: 5rem; }
 
 /* ── Section kicker (small label) ───────────────────────── */
 .kicker {
@@ -677,38 +729,6 @@ html[data-theme="light"] .defense-card.bad { border-left-color: rgba(138, 99, 0,
 }
 .jargon:hover, .jargon:focus { color: var(--teal); }
 
-/* ── Footer ──────────────────────────────────────────────── */
-.footer { padding: 24px 0 48px; position: relative; z-index: 1; }
-
-.footer-quote {
-  padding: 26px 28px;
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 24px; flex-wrap: wrap;
-  border: 1px solid var(--border);
-  background:
-    linear-gradient(180deg, rgba(11, 24, 33, 0.92), rgba(8, 17, 24, 0.82));
-  box-shadow: var(--shadow);
-  backdrop-filter: blur(10px);
-}
-html[data-theme="light"] .footer-quote {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(255, 255, 255, 0.78));
-}
-
-.footer-quote blockquote {
-  font-family: var(--serif);
-  color: var(--text-hi);
-  font-size: 1.25rem;
-  line-height: 1.4;
-  max-width: 42ch;
-}
-.footer-quote cite {
-  color: var(--teal);
-  font-style: normal;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  font-size: 11px;
-}
-
 /* ── Animation ──────────────────────────────────────────── */
 @keyframes fadeUp {
   from { opacity: 0; transform: translateY(14px); }
@@ -719,7 +739,7 @@ html[data-theme="light"] .footer-quote {
   to { transform: translateY(0); opacity: 1; }
 }
 
-.cl-hero, .panel, .footer-quote { animation: fadeUp 0.55s ease both; }
+.cl-hero, .panel { animation: fadeUp 0.55s ease both; }
 
 /* ── Responsive ─────────────────────────────────────────── */
 @media (max-width: 880px) {
@@ -728,8 +748,8 @@ html[data-theme="light"] .footer-quote {
   .cl-header .cl-sub { font-size: 10px; }
   .cl-header .cl-badge { width: 32px; height: 32px; font-size: 11px; }
 
-  #app, .wrap { width: min(100% - 24px, 1280px); padding-left: 0; padding-right: 0; }
-  #app { padding-top: 22px; gap: 16px; }
+  .page-column { width: min(100% - 24px, 1280px); }
+  #app { padding: 22px 0 16px; gap: 16px; }
 
   .panel { padding: 20px 18px; }
 
@@ -741,9 +761,6 @@ html[data-theme="light"] .footer-quote {
 
   .attack-item { grid-template-columns: 1fr; }
   .attack-item::before { display: none; }
-
-  .footer-quote { padding: 22px; }
-  .footer-quote blockquote { font-size: 1.1rem; }
 }
 
 @media (max-width: 600px) {
@@ -1452,14 +1469,9 @@ html[data-theme="light"] .explainer { background: linear-gradient(180deg, color-
   --student-alarm-bg: #2f151c;
   --student-alarm-ink: var(--text-hi);
   --student-display: var(--serif);
-  position: relative;
-  z-index: 1;
-  width: min(1280px, calc(100% - 40px));
-  margin: 0 auto 1.5rem;
   padding: 24px 26px;
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
-  scroll-margin-top: 5rem;
 }
 #challenge .challenge-goal { margin-block: .5rem; }
 /* This page removes all margins and styles every label, code and pre element. The panel needs plain ones. */
@@ -1468,27 +1480,41 @@ html[data-theme="light"] .explainer { background: linear-gradient(180deg, color-
 #challenge code { padding: 0; border: 0; background: none; }
 #challenge pre { word-break: normal; }
 @media (max-width: 880px) {
-  #challenge { width: min(100% - 24px, 1280px); padding: 20px 18px; }
+  #challenge { padding: 20px 18px; }
 }
 
-#further-reading, #further-reading * { box-sizing: border-box; }
+/* ---- Further reading, Related demos and the verse: the end of every Crypto Lab page ---- */
+#further-reading,
+.related-demos,
+.scripture-footer { box-sizing: border-box; }
 #further-reading {
-  width: calc(100% - 2rem);
-  max-width: 1100px;
-  margin: 1.5rem auto;
-  padding: 1rem;
+  margin: 2.5rem 0 1.5rem;
+  padding: 1.25rem 1.25rem 1rem;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--panel-hi);
   color: var(--text-hi);
-  overflow-wrap: anywhere;
 }
-#further-reading h2 { margin-top: 0; }
-#further-reading ul { padding-left: 1.25rem; }
-#further-reading li + li { margin-top: 0.9rem; }
+#further-reading h2,
+.related-demos h2 { margin: 0 0 .5rem; font-family: var(--serif); font-weight: 500; color: var(--text-hi); font-size: 1.3rem; line-height: 1.3; }
+#further-reading > p { margin: 0 0 .85rem; color: var(--text-dim); line-height: 1.55; }
+#further-reading ul { display: grid; gap: .65rem; margin: 0; padding-left: 1.25rem; }
+#further-reading li { line-height: 1.55; overflow-wrap: anywhere; }
 #further-reading a { color: var(--teal); text-decoration: underline; text-underline-offset: 0.12em; }
-/* Related demos follows Further reading in the same column. */
-.related-demos { box-sizing: border-box; width: calc(100% - 2rem); max-width: 1100px; margin: 0 auto 1.5rem; }
-.related-demos h2 { margin: 0 0 0.5rem; }
-.related-demos ul { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 0; padding: 0; list-style: none; }
-.related-demos a { color: var(--teal); text-decoration: underline; text-underline-offset: 0.12em; }
+.related-demos { margin: 0 0 1.5rem; }
+.related-demos ul { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.related-demos a {
+  display: inline-block;
+  padding: .4rem .75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  color: var(--teal);
+  text-decoration: none;
+}
+.related-demos a:hover,
+.related-demos a:focus-visible { border-color: var(--teal); text-decoration: underline; }
+.scripture-footer { margin: 0; padding: 1.25rem 0 2.5rem; border-top: 1px solid var(--border); color: var(--text-dim); text-align: center; }
+.scripture-footer p { margin: .35rem 0; font-family: var(--serif); font-size: 1.05rem; line-height: 1.55; }
+@media (max-width: 480px) {
+  #further-reading { padding: 1rem .9rem .85rem; }
+}

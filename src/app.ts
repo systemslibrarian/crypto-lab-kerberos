@@ -1,5 +1,6 @@
 import { renderAttackPanel } from './ui/attack-panel';
 import { renderETypePanel } from './ui/etype-panel';
+import { renderExhibitStrip, wireExhibitStrip } from './ui/exhibit-strip';
 import { renderKerberosFlow, renderNsFlow } from './ui/message-flow';
 import { renderTicketInspector } from './ui/ticket-inspector';
 import { buildNsKeys, runNeedhamSchroeder } from './protocols/needham-schroeder';
@@ -245,6 +246,7 @@ export async function renderApp(root: HTMLElement): Promise<void> {
     </aside>
   </header>
   <aside class="challenge-callout" aria-label="Student challenge"><a href="#challenge">🎯 Challenge — write your own attack in Python and measure it →</a></aside>
+  ${renderExhibitStrip()}
 
   <div class="layout">
     <div id="timeline-mount"></div>
@@ -256,7 +258,7 @@ export async function renderApp(root: HTMLElement): Promise<void> {
         <div id="selfcheck" class="selfcheck"></div>
       </section>
 
-      <section class="panel controls" aria-label="Scenario controls">
+      <section id="scenario-controls" class="panel controls" aria-label="Scenario controls">
         <span class="kicker">Step 1 \u2014 Pick a scenario</span>
         <h2>Run a flow</h2>
         <div class="controls-grid">
@@ -651,4 +653,9 @@ export async function renderApp(root: HTMLElement): Promise<void> {
 
   void runSelfCheck();
   await runScenario();
+
+  wireExhibitStrip(root.querySelector<HTMLElement>('nav.exhibit-strip')!, async () => {
+    scenario.value = 'kerberos';
+    await runScenario();
+  });
 }
