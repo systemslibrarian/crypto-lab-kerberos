@@ -323,7 +323,7 @@ html[data-theme="light"] .cl-header { background-color: #0e1f1e; }
   .exhibit-strip > ol > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 /* A strip link lands its exhibit just under the sticky top bar. */
-#selfcheck-panel, #scenario-controls, #flow, #etype-wrap, #attacks-wrap, #scope-panel, #challenge { scroll-margin-top: 5rem; }
+#selfcheck-panel, #scenario-controls, #flow, #inspectors, #replay-mount, #etype-wrap, #attacks-wrap, #scope-panel, #challenge { scroll-margin-top: 5rem; }
 
 /* ── Section kicker (small label) ───────────────────────── */
 .kicker {

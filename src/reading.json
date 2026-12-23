@@ -5,7 +5,7 @@
     "doi": "10.1145/359657.359659",
     "catalogId": "CL18627",
     "checkedUtc": "2026-12-23",
-    "note": "Presents example protocols for setting up authenticated connections, with conventional (shared-key) encryption and an authentication server or with public-key encryption: the public-key protocol is the 1978 era that Lowe’s attack breaks, and the shared-key protocol is the one that RFC 4120 says Kerberos is based on in part."
+    "note": "Presents example protocols for setting up authenticated connections, with conventional (shared-key) or with public-key encryption: the public-key protocol is the 1978 era that Lowe’s attack breaks, and the shared-key protocol is the one that RFC 4120 says Kerberos is based on in part."
   },
   {
     "label": "Lowe’s attack and fix",
@@ -13,7 +13,7 @@
     "doi": "10.1007/3-540-61042-1_43",
     "catalogId": "CL18611",
     "checkedUtc": "2026-12-23",
-    "note": "Uses the FDR model checker on a CSP model of the public-key Needham-Schroeder protocol to find an attack in which an intruder impersonates an honest party, and to check a fixed version: the relay of the Lowe attack era and the patch that the Lowe fix era runs against the same relay."
+    "note": "Breaks the public-key Needham-Schroeder protocol and fixes it with the FDR model checker: the relay of the Lowe attack era and the patch that the Lowe fix era runs against the same relay."
   },
   {
     "label": "Timestamps against replayed keys",
@@ -53,6 +53,6 @@
     "doi": "10.1145/381906.381946",
     "catalogId": "CL36190",
     "checkedUtc": "2026-12-23",
-    "note": "Discusses weaknesses of the Kerberos protocol design, among them the replay of authenticators, the reliance on synchronized clocks and password-guessing attacks, and proposes solutions to some of them: the problems behind the replay and clock-skew cards, and the password guessing of AS-REP roasting and the Challenge."
+    "note": "Discusses limitations and weaknesses of Kerberos, some due to the MIT environment and some deficiencies in the protocol design, and presents solutions to some of them: an early critique of the protocol design to read beside the lab’s What can go wrong panel."
   }
 ]

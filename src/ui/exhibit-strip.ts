@@ -14,6 +14,8 @@ export const STRIP_EXHIBITS: StripExhibit[] = [
   { id: 'selfcheck-panel', title: 'Self-check' },
   { id: 'scenario-controls', title: 'Run a flow' },
   { id: 'flow', title: 'Message flow' },
+  { id: 'inspectors', title: 'Ticket inspector' },
+  { id: 'replay-mount', title: 'Try to replay the AP-REQ' },
   { id: 'etype-wrap', title: 'Encryption type' },
   { id: 'attacks-wrap', title: 'What can go wrong' },
   { id: 'scope-panel', title: 'What this demo is, and is not' },
@@ -40,8 +42,9 @@ const isHidden = (el: HTMLElement): boolean => el.hasAttribute('hidden') || el.c
  * Make every link of the strip reach its exhibit, and mark the link of the part being read.
  *
  * The exhibits are drawn by this script after the page opens, so a link such as #flow named nothing when the
- * browser first read it: go there now that they exist. Encryption type and What can go wrong belong to the
- * Kerberos scenario alone and are hidden in the others, so a link to one of them first runs that scenario.
+ * browser first read it: go there now that they exist. Ticket inspector, the replay panel, Encryption type and
+ * What can go wrong belong to the Kerberos scenario alone and are hidden in the others, so a link to one of them
+ * first runs that scenario.
  * The Challenge is left to src/main.ts, which already keeps a link to it in view.
  */
 export function wireExhibitStrip(strip: HTMLElement, showKerberos: () => Promise<void>): void {
@@ -64,8 +67,11 @@ export function wireExhibitStrip(strip: HTMLElement, showKerberos: () => Promise
 
   const reach = async (target: HTMLElement): Promise<void> => {
     if (isHidden(target)) await showKerberos();
-    if (isHidden(target)) return;
-    target.scrollIntoView({ block: 'start' });
+    // The replay panel stays hidden when the clock is skewed so far that the service refused the login: go to the
+    // message flow, which says why.
+    const shown = isHidden(target) ? document.getElementById('flow') : target;
+    if (!shown || isHidden(shown)) return;
+    shown.scrollIntoView({ block: 'start' });
     markCurrent();
   };
 

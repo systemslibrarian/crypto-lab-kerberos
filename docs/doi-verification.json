@@ -67,7 +67,7 @@
       "catalogId": "CL18611",
       "checkedUtc": "2026-12-23",
       "catalogStatus": "Master Catalog row CL18611 has the same DOI, title, year (1996) and first author.",
-      "abstractSource": "OpenAlex holds no abstract for this DOI. The note was checked against the title and against OpenAlex full-text search of this DOI, which matches intruder, impersonate, FDR, nonce and identity."
+      "abstractSource": "OpenAlex holds no abstract for this DOI, so the note claims only what the title says (an attack on the public-key Needham-Schroeder protocol and its fix, with FDR)."
     },
     {
       "doi": "10.1145/358722.358740",
@@ -125,7 +125,7 @@
       "catalogId": "CL36190",
       "checkedUtc": "2026-12-23",
       "catalogStatus": "Master Catalog row CL36190 has the same title, year (1990) and first author (Steven M. Bellovin) but no DOI; OpenAlex gives this DOI for that title, year and authors.",
-      "abstractSource": "The note was checked against the OpenAlex abstract and against OpenAlex full-text search of this DOI, which matches password guessing, replay, authenticator, clock and time service."
+      "abstractSource": "The note claims only what the OpenAlex abstract says: limitations and weaknesses of Kerberos, some from the MIT environment and some deficiencies in the protocol design, with solutions to some of them."
     }
   ]
 }
