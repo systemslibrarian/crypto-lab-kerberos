@@ -145,8 +145,10 @@
     <div class="page-column">
       <main aria-label="Kerberos lab application">
         <div id="app"></div>
-        <section id="challenge" class="challenge-shell" aria-label="Challenge"></section>
       </main>
+      <!-- The Challenge is the last exhibit. It stays a sibling after <main>, as before, so that "main section, #challenge"
+           (the hub's exhibit list) ends on it and not on the sections inside the panel. -->
+      <section id="challenge" class="challenge-shell" aria-label="Challenge"></section>
 
     <!-- BEGIN GENERATED FURTHER READING -->
 
