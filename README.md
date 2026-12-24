@@ -131,7 +131,7 @@ npm run test:challenge-mutations  # proves that the Challenge tests notice a bro
 ```
 
 - **118 unit tests**, 11 of them for the Challenge.
-- **17 tests for the Python kit**, which has its own separate Python version of the KDC and of
+- **24 tests for the Python kit**, which has its own separate Python version of the KDC and of
   the encryption.
 - **32 browser tests**. They run real Python in the page, and they check the panel after a
   finished run and after an error for accessibility problems.
